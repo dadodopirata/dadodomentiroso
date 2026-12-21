@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dado do Mentiroso</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+    <style>
+        /* Bloqueia pull-to-refresh e rolagem elástica em Android, iPhone (iOS) e navegadores touch */
+        html, body {
+            overscroll-behavior: none;
+            overscroll-behavior-y: none;
+            -webkit-overflow-scrolling: auto;
+        }
+        #history-container, #all-dice-reveal, #lobby-wait-content, #settings-modal > div {
+            overscroll-behavior: contain;
+        }
+        .loader {
+            border-top-color: #e5a938;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        @keyframes dice-roll {
+            0% { transform: rotate(0deg) scale(1); }
+            50% { transform: rotate(180deg) scale(1.2); }
+            100% { transform: rotate(360deg) scale(1); }
+        }
+        .dice-roll-animation {
+            animation: dice-roll 0.5s ease-out;
+        }
+        @keyframes dice-explode {
+            0% { transform: scale(1) rotate(0deg); opacity: 1; }
+            50% { transform: scale(1.5) rotate(180deg); opacity: 0.5; }
+            100% { transform: scale(0) rotate(360deg); opacity: 0; }
+        }
+        .dice-explode-animation {
+            animation: dice-explode 0.6s ease-in-out forwards;
+        }
+        body {
+            font-family: 'Merriweather', serif;
+        }
+        .font-title {
+            font-family: 'Cinzel Decorative', cursive;
+        }
+        #history-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        #history-container::-webkit-scrollbar-track {
+            background: #4a2c2a;
+        }
+        #history-container::-webkit-scrollbar-thumb {
+            background: #e5a938;
+            border-radius: 4px;
+            border: 1px solid #4a2c2a;
+        }
+        @keyframes slide-in-from-left {
+            from { transform: translateX(-100vw); }
+            to { transform: translateX(0); }
+        }
+        .animate-slide-in-from-left {
+            animation: slide-in-from-left 0.5s cubic-bezier(0.250, 0.460, 0.450, 0.940) both;
+        }
+        @keyframes fade-out {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+        .animate-fade-out {
+            animation: fade-out 0.5s ease-out both;
+        }
+        @keyframes bid-drop-in {
+            0% {
+                transform: translateY(-28px) scale(0.97);
+                opacity: 0;
+            }
+            100% {
+                transform: translateY(0) scale(1);
+                opacity: 1;
+            }
+        }
+        .animate-bid-drop-in {
+            animation: bid-drop-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+    </style>
+</head>
+<body id="page-body" class="bg-[#3d2323] text-[#f3e9d2] flex flex-col md:items-center md:justify-center min-h-screen">
+
+    <!-- Definições SVG dos dados -->
+    <svg width="0" height="0" style="position:absolute">
+        <defs>
+            <symbol id="dice-1" viewBox="0 0 100 100">
+                <rect width="100" height="100" rx="15" fill="white" stroke="black" stroke-width="2"/>
+                <circle cx="50" cy="50" r="10" fill="black"/>
+            </symbol>
+            <symbol id="dice-2" viewBox="0 0 100 100">
+                <rect width="100" height="100" rx="15" fill="white" stroke="black" stroke-width="2"/>
+                <circle cx="25" cy="25" r="10" fill="black"/>
+                <circle cx="75" cy="75" r="10" fill="black"/>
+            </symbol>
+            <symbol id="dice-3" viewBox="0 0 100 100">
+                <rect width="100" height="100" rx="15" fill="white" stroke="black" stroke-width="2"/>
+                <circle cx="25" cy="25" r="10" fill="black"/>
+                <circle cx="50" cy="50" r="10" fill="black"/>
+                <circle cx="75" cy="75" r="10" fill="black"/>
+            </symbol>
+            <symbol id="dice-4" viewBox="0 0 100 100">
+                <rect width="100" height="100" rx="15" fill="white" stroke="black" stroke-width="2"/>
+                <circle cx="25" cy="25" r="10" fill="black"/>
+                <circle cx="75" cy="25" r="10" fill="black"/>
+                <circle cx="25" cy="75" r="10" fill="black"/>
+                <circle cx="75" cy="75" r="10" fill="black"/>
+            </symbol>
+            <symbol id="dice-5" viewBox="0 0 100 100">
+                <rect width="100" height="100" rx="15" fill="white" stroke="black" stroke-width="2"/>
+                <circle cx="25" cy="25" r="10" fill="black"/>
+                <circle cx="75" cy="25" r="10" fill="black"/>
+                <circle cx="50" cy="50" r="10" fill="black"/>
+                <circle cx="25" cy="75" r="10" fill="black"/>
+                <circle cx="75" cy="75" r="10" fill="black"/>
+            </symbol>
+            <symbol id="dice-6" viewBox="0 0 100 100">
+                <rect width="100" height="100" rx="15" fill="white" stroke="black" stroke-width="2"/>
+                <circle cx="25" cy="25" r="10" fill="black"/>
+                <circle cx="75" cy="25" r="10" fill="black"/>
+                <circle cx="25" cy="50" r="10" fill="black"/>
+                <circle cx="75" cy="50" r="10" fill="black"/>
+                <circle cx="25" cy="75" r="10" fill="black"/>
+                <circle cx="75" cy="75" r="10" fill="black"/>
+            </symbol>
+        </defs>
+    </svg>
+
+    <!-- Controles do topo direito -->
+    <div id="top-right-controls" class="hidden fixed top-4 right-4 z-50 flex gap-2">
+        <button id="music-toggle-btn" class="text-[#e5a938] bg-[#4a2c2a] p-2 rounded-full shadow-lg hover:bg-[#5a3c3a] transition-colors duration-200">
+            <svg id="music-on-icon" xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            </svg>
+            <svg id="music-off-icon" xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+            </svg>
+        </button>
+        <button id="profile-btn" class="hidden text-[#e5a938] bg-[#4a2c2a] p-2 rounded-full shadow-lg hover:bg-[#5a3c3a] transition-colors duration-200">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+        </button>
+    </div>
+
+    <!-- Container principal -->
+    <div id="main-container" class="w-full min-h-screen md:min-h-0 md:h-auto md:max-w-4xl p-4 md:p-10 bg-[#f3e9d2] md:border-4 border-[#4a2c2a] md:rounded-lg md:shadow-xl relative">
+
+        <div id="loading-overlay" class="absolute inset-0 bg-[#f3e9d2] bg-opacity-75 flex flex-col items-center justify-center rounded-lg z-50">
+            <div class="loader ease-linear rounded-full border-8 border-t-8 border-[#4a2c2a] h-24 w-24"></div>
+            <p class="mt-4 text-[#4a2c2a] font-bold animate-pulse">Carregando...</p>
+        </div>
+
+        <div id="logo-container" class="flex justify-center mb-6">
+            <img src="https://dl.dropbox.com/scl/fi/9303p8o5ubj1xkr9bovwo/logo-dado-do-mentiroso-2.png?rlkey=tsmt4tfqpuugljykjvxljq9t7&st=gpj40pb9&dl=0" alt="Logo do Jogo" class="w-64">
+        </div>
+
+        <!-- View inicial -->
+        <div id="initial-view" class="hidden text-[#4a2c2a] max-w-md mx-auto flex flex-col gap-4">
+            <button id="proceed-btn" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33]">Entrar</button>
+            <button id="initial-how-to-play-btn" class="w-full bg-[#4a2c2a] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#2c1a1a]">Como Jogar</button>
+        </div>
+
+        <!-- Identificação -->
+        <div id="auth-view" class="hidden text-[#4a2c2a] max-w-md mx-auto">
+            <form id="player-name-form">
+                <label for="player-name-input" class="block text-sm font-bold mb-2">Seu nome de jogador</label>
+                <input type="text" id="player-name-input" required maxlength="15" class="w-full px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Como os outros verão você">
+                <button type="submit" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33] mt-4">Continuar</button>
+            </form>
+        </div>
+
+        <!-- Lobby -->
+        <div id="lobby-view" class="hidden text-[#4a2c2a] max-w-md mx-auto">
+            <p id="welcome-message" class="text-center text-lg mb-6 font-bold"></p>
+
+            <button id="create-room-btn" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mb-6 border-b-4 border-[#001a33]">
+                Criar Nova Sala
+            </button>
+
+            <form id="join-room-form">
+                <label for="room-code-input" class="block text-sm font-bold mb-2">Entrar em uma Sala</label>
+                <div class="flex">
+                    <input type="text" id="room-code-input" required inputmode="numeric" maxlength="6" pattern="[0-9]{6}" class="flex-1 px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-l-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Digite o código">
+                    <button type="submit" class="bg-[#003366] text-white font-bold py-2 px-4 rounded-r-lg transition-transform transform hover:scale-105 border-b-4 border-t-2 border-r-2 border-[#001a33]">Entrar</button>
+                </div>
+            </form>
+
+            <!-- Modo contra o computador -->
+            <div class="mt-6 p-4 rounded-lg bg-[#e6dac0] border-2 border-[#4a2c2a]">
+                <label for="bot-count-select" class="block text-sm font-bold mb-2">Jogar contra o Computador</label>
+                <div class="flex gap-2">
+                    <select id="bot-count-select" class="px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-lg font-bold focus:outline-none focus:ring-2 focus:ring-[#e5a938]">
+                        <option value="1">1 Bot</option>
+                        <option value="2">2 Bots</option>
+                        <option value="3" selected>3 Bots</option>
+                        <option value="4">4 Bots</option>
+                        <option value="5">5 Bots</option>
+                        <option value="6">6 Bots</option>
+                        <option value="7">7 Bots</option>
+                        <option value="8">8 Bots</option>
+                        <option value="9">9 Bots</option>
+                        <option value="10">10 Bots</option>
+                    </select>
+                    <button id="start-bot-game-btn" type="button" class="flex-1 bg-[#4a2c2a] text-white font-bold py-2 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#2c1a1a]">
+                        Iniciar Solo
+                    </button>
+                </div>
+            </div>
+
+            <p id="lobby-message" class="text-center text-red-700 text-sm mt-4"></p>
+
+            <button id="how-to-play-btn" class="w-full bg-[#4a2c2a] text-white font-bold py-2 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mt-6 border-b-4 border-[#2c1a1a]">Como Jogar</button>
+            <button id="logout-btn" class="w-full mt-8 text-red-800 hover:text-red-600 text-sm transition duration-300 font-bold">Sair</button>
+        </div>
+
+        <!-- Como jogar -->
+        <div id="how-to-play-view" class="hidden text-[#4a2c2a] prose max-w-2xl mx-auto">
+            <h2 class="text-3xl font-bold text-center mb-4 font-title">Como Jogar</h2>
+            <h3>Objetivo</h3>
+            <p>O objetivo do "Dado do Mentiroso" é ser o último jogador com dados restantes.</p>
+            <h3>O Jogo</h3>
+            <ul>
+                <li>Cada jogador começa com 5 dados de seis faces.</li>
+                <li>Você só pode ver os seus próprios dados.</li>
+                <li>Faça um lance maior em quantidade ou na face do dado, ou então <strong>Duvide</strong> ou <strong>Crave</strong>.</li>
+            </ul>
+            <button id="back-to-lobby-from-how-to-play-btn" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mt-6 border-b-4 border-[#001a33]">Voltar</button>
+        </div>
+
+        <!-- Sala / Jogo -->
+        <div id="room-view" class="hidden relative h-full flex flex-col text-[#f3e9d2]">
+            <div id="lobby-wait-content" class="flex-1 p-4 overflow-y-auto max-w-2xl mx-auto">
+                <h2 id="room-code-title" class="text-3xl text-center mb-4 font-title text-[#e5a938]">Código da Sala:</h2>
+                <p id="room-code-display" class="text-5xl font-mono font-bold text-center text-[#4a2c2a] bg-[#f3e9d2] rounded-lg py-4 mb-6 border-4 border-[#4a2c2a]"></p>
+
+                <h3 id="participants-title" class="text-2xl font-bold text-[#e5a938] mb-3">Quem está na sala:</h3>
+                <ul id="participants-list" class="list-none list-inside bg-[#4a2c2a] bg-opacity-50 p-4 rounded-lg min-h-[120px] space-y-2 border-2 border-[#e5a938]"></ul>
+
+                <div id="game-controls" class="mt-6"></div>
+                <button id="leave-room-btn" class="w-full bg-[#f3e9d2] text-[#4a2c2a] font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mt-6 border-b-4 border-[#c7b393]">Voltar ao Menu Principal</button>
+            </div>
+
+            <div id="game-view" class="hidden h-full w-full relative bg-[#3d2323]">
+                <div id="top-bar" class="fixed top-0 left-0 w-full px-4 bg-[#4a2c2a] text-[#f3e9d2] border-b-4 border-[#e5a938] shadow-lg z-30 flex justify-between items-center h-16">
+                    <div class="w-8"></div>
+                    <div id="turn-info" class="flex-1 text-center text-lg sm:text-2xl font-bold truncate font-title text-[#e5a938]"></div>
+                    <button id="settings-btn" class="text-[#e5a938] bg-[#4a2c2a] p-2 rounded-full shadow-lg hover:bg-[#5a3c3a] transition-colors duration-200">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Botão "Jogar" logo abaixo do container "É a sua vez" -->
+                <div id="play-turn-btn-container" class="fixed top-16 left-0 w-full z-30 flex justify-center py-3 px-4 pointer-events-none hidden">
+                    <button id="play-turn-btn" type="button" class="pointer-events-auto bg-[#e5a938] text-[#4a2c2a] font-bold py-3.5 px-14 rounded-xl shadow-xl border-b-4 border-[#c08e2a] transition-transform transform hover:scale-105 font-title text-2xl">
+                        Jogar
+                    </button>
+                </div>
+
+                <!-- Histórico unificado (inclui o lance atual no topo da lista) -->
+                <div id="history-container" class="absolute inset-0 pt-36 pb-[120px] overflow-y-auto w-full px-4">
+                    <div id="history-messages" class="space-y-4 min-h-full flex flex-col justify-start py-4"></div>
+                </div>
+
+                <!-- Modal central sobreposto de ações do turno -->
+                <div id="action-modal-overlay" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center hidden z-40 p-4">
+                    <div id="bottom-actions" class="relative p-6 bg-[#f3e9d2] text-[#4a2c2a] border-4 border-[#4a2c2a] rounded-xl shadow-2xl w-full max-w-md">
+                        <button id="close-action-modal-btn" type="button" aria-label="Fechar" class="absolute top-3 right-3 text-[#4a2c2a] hover:text-red-800 font-bold">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                        <h3 class="text-2xl font-bold text-center mb-4 font-title">Seu Lance</h3>
+
+                        <div id="bid-container" class="flex items-center justify-center gap-4 mb-6">
+                            <div class="flex items-center gap-2">
+                                <button id="decrease-quantity-btn" type="button" class="px-3 py-1 bg-[#c7b393] rounded-md font-bold text-lg border-b-2 border-[#a1886c]">-</button>
+                                <div class="flex flex-col items-center">
+                                    <span class="text-sm">Dados</span>
+                                    <span id="bid-quantity-display" class="w-12 text-center font-bold text-2xl">1</span>
+                                </div>
+                                <button id="increase-quantity-btn" type="button" class="px-3 py-1 bg-[#c7b393] rounded-md font-bold text-lg border-b-2 border-[#a1886c]">+</button>
+                            </div>
+
+                            <div class="border-l h-10 border-[#4a2c2a]"></div>
+
+                            <div class="flex items-center gap-2">
+                                <button id="decrease-face-btn" type="button" class="px-3 py-1 bg-[#c7b393] rounded-md font-bold text-lg border-b-2 border-[#a1886c]">-</button>
+                                <div class="flex flex-col items-center">
+                                    <span class="text-sm">Face</span>
+                                    <div id="bid-face-display" class="w-12 h-12 flex items-center justify-center">
+                                        <svg class="w-10 h-10"><use href="#dice-1"></use></svg>
+                                    </div>
+                                </div>
+                                <button id="increase-face-btn" type="button" class="px-3 py-1 bg-[#c7b393] rounded-md font-bold text-lg border-b-2 border-[#a1886c]">+</button>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <button id="bid-btn" type="button" class="flex-1 bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md text-sm sm:text-base border-b-4 border-[#001a33]">Apostar</button>
+                            <button id="challenge-btn" type="button" class="flex-1 bg-[#990000] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md text-sm sm:text-base border-b-4 border-[#660000]" disabled>Duvidar</button>
+                            <button id="exact-btn" type="button" class="flex-1 bg-[#4a2c2a] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md text-sm sm:text-base border-b-4 border-[#2c1a1a]" disabled>Cravar</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="bottom-panel" class="fixed bottom-0 left-0 w-full z-30 bg-[#4a2c2a] shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)]">
+                    <div id="my-dice-area-container" class="p-4 bg-[#4a2c2a] border-t-4 border-[#e5a938]">
+                        <h3 class="font-bold mb-2 text-sm text-center text-[#f3e9d2] font-title">Seus Dados</h3>
+                        <div id="my-dice-display" class="flex justify-center items-center space-x-4 text-2xl h-10"></div>
+                    </div>
+                </div>
+
+                <div id="round-result-overlay" class="absolute inset-0 bg-[#3d2323] bg-opacity-95 flex flex-col items-center justify-center hidden p-4 z-50 text-[#f3e9d2] opacity-0 transition-opacity duration-700 ease-in">
+                    <div class="bg-[#4a2c2a] p-8 rounded-2xl shadow-2xl w-full max-w-lg text-center border-t-8 border-b-8 border-[#e5a938]">
+                        <h2 id="round-result-title" class="text-4xl font-extrabold text-[#e5a938] mb-2 font-title">Resultado da Rodada</h2>
+                        <p id="round-result-message" class="text-lg mb-6 break-words"></p>
+                        <div id="all-dice-reveal" class="mb-6 p-4 rounded-lg bg-[#3d2323] max-h-64 overflow-y-auto w-full space-y-3"></div>
+                        <button id="close-round-result-btn" type="button" class="bg-[#e5a938] text-[#4a2c2a] font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#c08e2a]">Fechar</button>
+                        <div id="end-game-buttons" class="hidden mt-4 space-y-2">
+                            <button id="final-back-to-lobby-btn" type="button" class="bg-[#003366] text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#001a33]">Sair</button>
+                            <button id="final-leave-room-btn" type="button" class="bg-[#003366] text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#001a33]">Sair</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="round-action-overlay" class="absolute inset-0 bg-black flex flex-col items-center justify-center hidden p-6 z-50">
+                    <div id="round-action-content" class="text-center">
+                        <div id="round-action-message-container" class="text-4xl font-bold text-white font-title break-words flex flex-col items-center text-center" style="text-shadow: 2px 2px 4px rgba(0,0,0,0.7);">
+                            <span id="action-player-1"></span>
+                            <span id="action-verb" class="block my-2 text-red-500 italic"></span>
+                            <span id="action-player-2"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="game-over-overlay" class="absolute inset-0 bg-[#f3e9d2] bg-opacity-95 flex flex-col items-center justify-center hidden p-4 z-50 text-[#4a2c2a]">
+                    <h2 id="winner-message" class="text-4xl font-bold mb-4 text-center font-title"></h2>
+                    <p class="mb-6 text-lg">O jogo terminou.</p>
+                    <button id="back-to-lobby-btn" type="button" class="bg-[#003366] text-white font-bold py-3 px-6 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33]">Voltar a sala de espera</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de configurações -->
+    <div id="settings-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50 p-4">
+        <div class="bg-[#f3e9d2] text-[#4a2c2a] rounded-lg shadow-xl p-6 w-full max-w-sm relative overflow-y-auto max-h-full border-4 border-[#4a2c2a]">
+            <button id="close-modal-btn" type="button" class="absolute top-0 right-0 mt-2 mr-2 text-[#4a2c2a] hover:text-red-800 z-10">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <div id="settings-room-view" class="hidden">
+                <h2 class="text-3xl font-bold text-center mb-4 font-title">Informação da Sala</h2>
+                <div class="mb-4">
+                    <p class="font-bold">Código da Sala:</p>
+                    <p id="modal-room-code" class="text-2xl font-mono"></p>
+                </div>
+                <div id="modal-host-info" class="mb-4">
+                    <p class="font-bold">Anfitrião:</p>
+                    <p id="modal-host-name" class="font-bold"></p>
+                </div>
+                <div id="modal-round-info" class="mb-4 hidden">
+                    <p class="font-bold">Rodada Atual:</p>
+                    <p id="modal-round-number" class="font-bold"></p>
+                </div>
+                <div id="modal-players-info" class="mb-6">
+                    <p class="font-bold">Jogadores:</p>
+                    <ul id="modal-participants-list" class="list-disc list-inside space-y-1 mt-1"></ul>
+                </div>
+                <div id="modal-host-controls" class="space-y-2 mb-4 hidden">
+                    <button id="end-game-btn" type="button" class="w-full bg-[#990000] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#660000]">Finalizar Jogo</button>
+                </div>
+                <button id="modal-logout-btn" type="button" class="w-full bg-[#4a2c2a] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mb-4 border-b-4 border-[#2c1a1a]">Sair da sala</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notificação Toast -->
+    <div id="toast-notification" class="fixed top-5 left-5 bg-[#4a2c2a] text-[#f3e9d2] py-2 px-4 rounded-lg shadow-lg hidden transition-opacity duration-300 z-[60] border-2 border-[#e5a938]">
+        <p id="toast-message"></p>
+    </div>
+
+    <script>
+        // Bloqueia atalhos de atualizar no Windows/macOS (F5, Ctrl+R, Cmd+R, Ctrl+Shift+R, Cmd+Shift+R)
+        window.addEventListener('keydown', (e) => {
+            const key = (e.key || '').toLowerCase();
+            const isReloadShortcut =
+                e.key === 'F5' ||
+                ((e.ctrlKey || e.metaKey) && key === 'r');
+            if (isReloadShortcut) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }, { capture: true });
+
+        // Bloqueia gesto de puxar para atualizar (pull-to-refresh) no topo em Android e iPhone
+        let touchStartY = 0;
+        let touchStartScrollTop = 0;
+        let touchScrollableEl = null;
+
+        function findScrollableAncestor(el) {
+            let cur = el;
+            while (cur && cur !== document.body && cur !== document.documentElement) {
+                const style = window.getComputedStyle(cur);
+                const overflowY = style.overflowY;
+                if ((overflowY === 'auto' || overflowY === 'scroll') && cur.scrollHeight > cur.clientHeight) {
+                    return cur;
+                }
+                cur = cur.parentElement;
+            }
+            return null;
+        }
+
+        document.addEventListener('touchstart', (e) => {
+            if (!e.touches || e.touches.length !== 1) return;
+            touchStartY = e.touches[0].clientY;
+            touchScrollableEl = findScrollableAncestor(e.target);
+            touchStartScrollTop = touchScrollableEl ? touchScrollableEl.scrollTop : (window.scrollY || document.documentElement.scrollTop || 0);
+        }, { passive: true });
+
+        document.addEventListener('touchmove', (e) => {
+            if (!e.touches || e.touches.length !== 1) return;
+            const currentY = e.touches[0].clientY;
+            const pullingDown = currentY > touchStartY;
+            const atTop = touchScrollableEl
+                ? (touchScrollableEl.scrollTop <= 0 && touchStartScrollTop <= 0)
+                : ((window.scrollY || document.documentElement.scrollTop || 0) <= 0 && touchStartScrollTop <= 0);
+            if (pullingDown && atTop) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        // Aviso nativo ao tentar fechar/recarregar a aba durante partida ativa
+        window.addEventListener('beforeunload', (e) => {
+            if (gameStarted || currentRoom) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+
+        let audioCtx = null;
+        const SoundEngine = {
+            bgMusic: null,
+            isMuted: false,
+            init() {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (!this.bgMusic) {
+                    this.bgMusic = new Audio('https://www.dropbox.com/scl/fi/1mntmg3c8ugwtrnsz19az/pan-captain-hook-theme-33481.mp3?rlkey=y6y82dgy94tknomh5k8gf4c7f&st=jigw1p8r&dl=1');
+                    this.bgMusic.loop = true;
+                    this.bgMusic.volume = 0.4;
+                }
+            },
+            updateBGMusic() {
+                this.init();
+                const shouldPlay = !gameStarted && !this.isMuted;
+                if (shouldPlay) {
+                    this.bgMusic.play().catch(() => {});
+                } else {
+                    this.bgMusic.pause();
+                }
+            },
+            toggleMusic() {
+                this.isMuted = !this.isMuted;
+                this.updateBGMusic();
+                document.getElementById('music-on-icon')?.classList.toggle('hidden', this.isMuted);
+                document.getElementById('music-off-icon')?.classList.toggle('hidden', !this.isMuted);
+            },
+            play(type) {
+                this.init();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const now = audioCtx.currentTime;
+                if (type === 'dice-sound') {
+                    const diceAudio = new Audio('https://dl.dropbox.com/scl/fi/dhwfowme1nwmppdqu5y4g/dice.mp3?rlkey=cclq6ci60apo97o9bawl1wbff&st=70cl8hiu&dl=1');
+                    diceAudio.play().catch(() => {});
+                    return;
+                }
+                if (type === 'win-sound') {
+                    [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.connect(g); g.connect(audioCtx.destination);
+                        const t = now + i * 0.1;
+                        o.type = 'sine';
+                        o.frequency.setValueAtTime(freq, t);
+                        g.gain.setValueAtTime(0.15, t);
+                        g.gain.linearRampToValueAtTime(0, t + 0.6);
+                        o.start(t); o.stop(t + 0.6);
+                    });
+                    return;
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                const map = {
+                    'click-sound': [800, 100, 0.1, 'sine'],
+                    'transition-sound': [300, 600, 0.2, 'sine'],
+                    'challenge-sound': [180, 120, 0.3, 'square'],
+                    'exact-sound': [500, 1000, 0.3, 'sine'],
+                    'lose-die-sound': [400, 60, 0.5, 'triangle'],
+                    'enter-room-sound': [440, 880, 0.15, 'sine'],
+                    'leave-room-sound': [880, 440, 0.15, 'sine']
+                };
+                const cfg = map[type];
+                if (!cfg) return;
+                osc.type = cfg[3];
+                osc.frequency.setValueAtTime(cfg[0], now);
+                osc.frequency.exponentialRampToValueAtTime(Math.max(20, cfg[1]), now + cfg[2]);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + cfg[2]);
+                osc.start(now); osc.stop(now + cfg[2]);
+            }
+        };
+
+        function playSound(id) { SoundEngine.play(id); }
+
+        document.addEventListener('click', (e) => {
+            SoundEngine.updateBGMusic();
+            if (e.target.closest('button') || e.target.tagName === 'A') {
+                playSound('click-sound');
+            }
+        });
+
+        function createInitialGameState(playerIds, firstPlayerId) {
+            const players = {};
+            playerIds.forEach(id => {
+                players[id] = { diceCount: 5, dice: [] };
+            });
+            return {
+                players,
+                turnOrder: [...playerIds],
+                currentPlayer: firstPlayerId,
+                currentBid: null,
+                lastBidder: null,
+                turn: 1,
+                round: 1,
+                gameWinner: null,
+                bidHistory: [],
+                currentTurnMessage: '',
+                roundInfo: {
+                    phase: 'bidding',
+                    actionTaker: null,
+                    bidder: null,
+                    challenger: null,
+                    loser: null,
+                    losers: [],
+                    actualQuantity: 0,
+                    message: ''
+                }
+            };
+        }
+
+        // Referências DOM
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const authView = document.getElementById('auth-view');
+        const lobbyView = document.getElementById('lobby-view');
+        const howToPlayView = document.getElementById('how-to-play-view');
+        const roomView = document.getElementById('room-view');
+        const playerNameForm = document.getElementById('player-name-form');
+        const playerNameInput = document.getElementById('player-name-input');
+        const joinRoomForm = document.getElementById('join-room-form');
+        const topRightControls = document.getElementById('top-right-controls');
+        const musicToggleBtn = document.getElementById('music-toggle-btn');
+        const lobbyMessage = document.getElementById('lobby-message');
+        const welcomeMessage = document.getElementById('welcome-message');
+        const createRoomBtn = document.getElementById('create-room-btn');
+        const botCountSelect = document.getElementById('bot-count-select');
+        const startBotGameBtn = document.getElementById('start-bot-game-btn');
+        const logoContainer = document.getElementById('logo-container');
+        const logoutBtn = document.getElementById('logout-btn');
+        const howToPlayBtn = document.getElementById('how-to-play-btn');
+        const backToLobbyFromHowToPlayBtn = document.getElementById('back-to-lobby-from-how-to-play-btn');
+        const leaveRoomBtn = document.getElementById('leave-room-btn');
+        const roomCodeDisplay = document.getElementById('room-code-display');
+        const roomCodeInput = document.getElementById('room-code-input');
+        const participantsList = document.getElementById('participants-list');
+        const pageBody = document.getElementById('page-body');
+        const mainContainer = document.getElementById('main-container');
+        const lobbyWaitContent = document.getElementById('lobby-wait-content');
+        const toastNotification = document.getElementById('toast-notification');
+        const toastMessage = document.getElementById('toast-message');
+        const profileBtn = document.getElementById('profile-btn');
+        const settingsBtn = document.getElementById('settings-btn');
+        const settingsModal = document.getElementById('settings-modal');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const settingsRoomView = document.getElementById('settings-room-view');
+        const modalRoomCode = document.getElementById('modal-room-code');
+        const modalHostName = document.getElementById('modal-host-name');
+        const modalParticipantsList = document.getElementById('modal-participants-list');
+        const modalLogoutBtn = document.getElementById('modal-logout-btn');
+        const modalHostControls = document.getElementById('modal-host-controls');
+        const endGameBtn = document.getElementById('end-game-btn');
+        const gameView = document.getElementById('game-view');
+        const turnInfo = document.getElementById('turn-info');
+        const playTurnBtnContainer = document.getElementById('play-turn-btn-container');
+        const playTurnBtn = document.getElementById('play-turn-btn');
+        const actionModalOverlay = document.getElementById('action-modal-overlay');
+        const closeActionModalBtn = document.getElementById('close-action-modal-btn');
+        const bidBtn = document.getElementById('bid-btn');
+        const challengeBtn = document.getElementById('challenge-btn');
+        const exactBtn = document.getElementById('exact-btn');
+        const closeRoundResultBtn = document.getElementById('close-round-result-btn');
+        const backToLobbyBtn = document.getElementById('back-to-lobby-btn');
+        const roundActionOverlay = document.getElementById('round-action-overlay');
+        const myDiceDisplay = document.getElementById('my-dice-display');
+        const historyMessages = document.getElementById('history-messages');
+        const historyContainer = document.getElementById('history-container');
+        const bidQuantityDisplay = document.getElementById('bid-quantity-display');
+        const bidFaceDisplay = document.getElementById('bid-face-display');
+        const increaseQuantityBtn = document.getElementById('increase-quantity-btn');
+        const decreaseQuantityBtn = document.getElementById('decrease-quantity-btn');
+        const increaseFaceBtn = document.getElementById('increase-face-btn');
+        const decreaseFaceBtn = document.getElementById('decrease-face-btn');
+
+        // Estado
+        let currentUser = null;
+        let lastMainView = 'initial-view';
+        let currentRoomChannel = null;
+        let peer = null;
+        let hostConnection = null;
+        const hostConnections = new Map();
+        let currentBidInput = { quantity: 1, face: 1 };
+        let currentRoom = null;
+        let isBotGame = false;
+        let botIds = [];
+        let botTimerId = null;
+        let gameStarted = false;
+        let gameState = null;
+        let presences = {};
+        let channelSubscribedAt = null;
+        let nextRoundTimeoutId = null;
+        let lastRenderedBidCount = 0;
+
+        function timeout(ms, message = 'A operação demorou muito e foi cancelada.') {
+            return new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms));
+        }
+        function toggleLoading(isLoading) { loadingOverlay.classList.toggle('hidden', !isLoading); }
+        function showLobbyMessage(message, isError = true) {
+            lobbyMessage.textContent = message;
+            lobbyMessage.className = `text-center text-sm mt-4 ${isError ? 'text-red-700' : 'text-green-700'}`;
+        }
+        function showView(viewId) {
+            playSound('transition-sound');
+            SoundEngine.updateBGMusic();
+            if (viewId !== 'how-to-play-view') lastMainView = viewId;
+            ['initial-view', 'auth-view', 'lobby-view', 'room-view', 'how-to-play-view'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(viewId).classList.remove('hidden');
+            const isAuthOrLobby = ['initial-view', 'auth-view', 'lobby-view'].includes(viewId);
+            topRightControls.classList.toggle('hidden', !isAuthOrLobby);
+            profileBtn.classList.add('hidden');
+        }
+        function generateRoomCode() { return Math.floor(Math.random() * 900000 + 100000).toString(); }
+
+        let toastTimeout;
+        function showToast(message) {
+            clearTimeout(toastTimeout);
+            toastMessage.textContent = message;
+            toastNotification.classList.remove('hidden');
+            toastTimeout = setTimeout(() => toastNotification.classList.add('hidden'), 3000);
+        }
+
+        function setRoomViewMode(isFullScreen) {
+            const mc = mainContainer.classList;
+            const body = pageBody.classList;
+            logoContainer.classList.toggle('hidden', isFullScreen);
+            if (isFullScreen) {
+                mc.remove('md:min-h-0', 'md:h-auto', 'md:max-w-4xl', 'p-4', 'md:p-10', 'md:border-4', 'md:rounded-lg', 'md:shadow-xl');
+                body.remove('md:items-center', 'md:justify-center');
+                mc.add('h-screen', 'w-full', 'p-0');
+            } else {
+                mc.remove('h-screen', 'p-0');
+                mc.add('md:min-h-0', 'md:h-auto', 'md:max-w-4xl', 'p-4', 'md:p-10', 'md:border-4', 'md:rounded-lg', 'md:shadow-xl');
+                body.add('md:items-center', 'md:justify-center');
+            }
+        }
+
+        function createPlayer(name) {
+            const id = crypto.randomUUID();
+            return { id, email: name, user_metadata: { name } };
+        }
+        function participantName(id) { return presences[id]?.[0]?.name || 'Jogador'; }
+        function escapeHtml(value) {
+            return String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        }
+
+        function renderRoomUI() {
+            if (!currentRoom || !currentUser) return;
+            const isHost = currentUser.id === currentRoom.creator_id;
+            const showLobby = !gameStarted && !gameState?.gameWinner;
+            setRoomViewMode(!showLobby);
+
+            lobbyWaitContent.classList.toggle('hidden', !showLobby);
+            gameView.classList.toggle('hidden', showLobby);
+            settingsBtn.classList.toggle('hidden', showLobby);
+
+            const gameControlsContainer = document.getElementById('game-controls');
+            gameControlsContainer.innerHTML = '';
+
+            if (showLobby && isHost) {
+                const btn = document.createElement('button');
+                btn.id = 'game-action-btn';
+                btn.textContent = 'Iniciar Jogo';
+                btn.className = 'w-full font-bold py-2 px-4 rounded-lg transition duration-300 bg-black text-white hover:bg-gray-800';
+                btn.addEventListener('click', handleGameAction);
+                if (Object.keys(presences).length < 2) {
+                    btn.disabled = true;
+                    btn.textContent = 'Aguardando mais jogadores...';
+                    btn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+                gameControlsContainer.appendChild(btn);
+            } else if (showLobby && !isHost) {
+                gameControlsContainer.innerHTML = '<p class="text-center text-gray-500">Aguardando o anfitrião iniciar o jogo...</p>';
+            }
+        }
+
+        const diceSVGTags = {
+            1: '<svg class="w-8 h-8"><use href="#dice-1"></use></svg>',
+            2: '<svg class="w-8 h-8"><use href="#dice-2"></use></svg>',
+            3: '<svg class="w-8 h-8"><use href="#dice-3"></use></svg>',
+            4: '<svg class="w-8 h-8"><use href="#dice-4"></use></svg>',
+            5: '<svg class="w-8 h-8"><use href="#dice-5"></use></svg>',
+            6: '<svg class="w-8 h-8"><use href="#dice-6"></use></svg>'
+        };
+
+        function countDice(face, players) {
+            let count = 0;
+            for (const playerId in players) {
+                (players[playerId].dice || []).forEach(d => { if (d === face) count++; });
+            }
+            return count;
+        }
+
+        function getNextPlayerId(turnOrder, players, fromId) {
+            const idx = turnOrder.indexOf(fromId);
+            for (let i = 1; i <= turnOrder.length; i++) {
+                const candidate = turnOrder[(idx + i) % turnOrder.length];
+                if (players[candidate] && players[candidate].diceCount > 0) return candidate;
+            }
+            return null;
+        }
+
+        async function updateAndBroadcastGameState(newGameState, newGameStarted, reason = null) {
+            if (isBotGame) {
+                handleGameStateUpdateBroadcast({ payload: { gameState: newGameState, gameStarted: newGameStarted, reason } });
+                return;
+            }
+            if (currentRoomChannel) {
+                await Promise.race([
+                    currentRoomChannel.send({
+                        type: 'broadcast',
+                        event: 'game_state_update',
+                        payload: { gameState: newGameState, gameStarted: newGameStarted, reason }
+                    }),
+                    timeout(5000, 'A transmissão do estado do jogo demorou muito.')
+                ]);
+            }
+        }
+
+        async function handleGameAction() {
+            if (!currentUser || !currentRoom || currentUser.id !== currentRoom.creator_id) return;
+            if (nextRoundTimeoutId) { clearTimeout(nextRoundTimeoutId); nextRoundTimeoutId = null; }
+            const playerIds = Object.keys(presences);
+            if (playerIds.length < 2) {
+                showLobbyMessage('São necessários pelo menos 2 jogadores para começar.', true);
+                return;
+            }
+            toggleLoading(true);
+            try {
+                playerIds.sort();
+                const newGameState = createInitialGameState(playerIds, playerIds[0]);
+                const firstName = presences[newGameState.currentPlayer]?.[0]?.name || '...';
+                newGameState.currentTurnMessage = `É a vez de ${firstName}.`;
+                for (const id in newGameState.players) {
+                    newGameState.players[id].dice = Array.from({ length: newGameState.players[id].diceCount }, () => Math.floor(Math.random() * 6) + 1);
+                }
+                await updateAndBroadcastGameState(newGameState, true);
+            } catch (err) {
+                showLobbyMessage(err.message, true);
+                toggleLoading(false);
+            }
+        }
+
+        function scheduleBotActionIfNeeded() {
+            if (!isBotGame || !gameStarted || !gameState || gameState.gameWinner) return;
+            if (botTimerId) { clearTimeout(botTimerId); botTimerId = null; }
+            const phase = gameState.roundInfo?.phase;
+            if (phase !== 'bidding') return;
+            if (!botIds.includes(gameState.currentPlayer)) return;
+
+            const botId = gameState.currentPlayer;
+            botTimerId = setTimeout(async () => {
+                if (!isBotGame || !gameStarted || !gameState || gameState.currentPlayer !== botId) return;
+                const { currentBid, lastBidder, turnOrder, players, bidHistory } = gameState;
+
+                if (currentBid && lastBidder) {
+                    const totalDice = Object.values(players).reduce((sum, p) => sum + (p.diceCount || 0), 0);
+                    const botDice = players[botId]?.dice || [];
+                    const ownMatches = botDice.filter(d => d === currentBid.face).length;
+                    const otherDice = Math.max(0, totalDice - botDice.length);
+
+                    const expectedTotal = ownMatches + otherDice / 6;
+                    const excessOverExpected = currentBid.quantity - expectedTotal;
+                    const ratioToTotal = totalDice > 0 ? currentBid.quantity / totalDice : 1;
+
+                    let challengeChance = 0.05;
+                    if (currentBid.quantity > totalDice) {
+                        challengeChance = 0.99;
+                    } else if (excessOverExpected >= 3.5 || ratioToTotal >= 0.85) {
+                        challengeChance = 0.95;
+                    } else if (excessOverExpected >= 2.2 || ratioToTotal >= 0.65) {
+                        challengeChance = 0.8;
+                    } else if (excessOverExpected >= 1.2 || ratioToTotal >= 0.5) {
+                        challengeChance = 0.48;
+                    }
+
+                    const exactChance = Math.abs(excessOverExpected) <= 0.4 && totalDice >= 3 ? 0.14 : 0.01;
+
+                    const roll = Math.random();
+                    if (roll < challengeChance) {
+                        await updateAndBroadcastGameState({
+                            ...gameState,
+                            roundInfo: { ...gameState.roundInfo, phase: 'challenged', actionTaker: botId, bidder: lastBidder }
+                        }, true);
+                        return;
+                    }
+                    if (roll < challengeChance + exactChance) {
+                        await updateAndBroadcastGameState({
+                            ...gameState,
+                            roundInfo: { ...gameState.roundInfo, phase: 'exact_bid', actionTaker: botId, bidder: lastBidder }
+                        }, true);
+                        return;
+                    }
+                }
+
+                let nextQty = 1;
+                let nextFace = Math.floor(Math.random() * 6) + 1;
+                const botDice = players[botId]?.dice || [];
+                const faceCounts = [1, 2, 3, 4, 5, 6].map(f => ({
+                    face: f,
+                    count: botDice.filter(d => d === f).length
+                }));
+                faceCounts.sort((a, b) => b.count - a.count);
+                const bestFace = faceCounts[0]?.face || nextFace;
+
+                if (currentBid) {
+                    if (currentBid.face < 6 && Math.random() < 0.6) {
+                        nextQty = currentBid.quantity;
+                        nextFace = Math.min(6, Math.max(currentBid.face + 1, bestFace > currentBid.face ? bestFace : currentBid.face + 1));
+                    } else {
+                        nextQty = currentBid.quantity + 1;
+                        nextFace = Math.random() < 0.65 ? bestFace : (Math.floor(Math.random() * 6) + 1);
+                    }
+                } else {
+                    nextQty = Math.max(1, Math.min(faceCounts[0]?.count || 1, 2));
+                    nextFace = bestFace;
+                }
+
+                const nextPlayerId = getNextPlayerId(turnOrder, players, botId);
+                const nextHistory = [...bidHistory, { type: 'bid', playerId: botId, quantity: nextQty, face: nextFace }];
+                const nextName = presences[nextPlayerId]?.[0]?.name || '...';
+
+                await updateAndBroadcastGameState({
+                    ...gameState,
+                    currentBid: { quantity: nextQty, face: nextFace },
+                    lastBidder: botId,
+                    currentPlayer: nextPlayerId,
+                    turn: gameState.turn + 1,
+                    bidHistory: nextHistory,
+                    currentTurnMessage: `É a vez de ${nextName}.`
+                }, true);
+            }, 900);
+        }
+
+        function renderGameUI() {
+            document.getElementById('game-over-overlay').classList.add('hidden');
+            roundActionOverlay.classList.add('hidden');
+
+            const roundResultOverlay = document.getElementById('round-result-overlay');
+            if (!gameState || (gameState.round === 1 && gameState.turn === 1 && gameState.roundInfo?.phase !== 'reveal')) {
+                roundResultOverlay.classList.add('hidden');
+                roundResultOverlay.classList.add('opacity-0');
+            }
+
+            if (!gameState || !currentUser) return;
+
+            const { players, currentPlayer, currentBid, roundInfo } = gameState;
+            const myPlayerState = players[currentUser.id];
+            const currentPhase = roundInfo?.phase;
+
+            if (currentPhase === 'challenged' || currentPhase === 'exact_bid') {
+                const actionTakerName = presences[roundInfo.actionTaker]?.[0]?.name || 'Jogador';
+                const bidderName = presences[roundInfo.bidder]?.[0]?.name || 'Jogador';
+                const isExact = currentPhase === 'exact_bid';
+                playSound(isExact ? 'exact-sound' : 'challenge-sound');
+                document.getElementById('action-player-1').textContent = actionTakerName;
+                document.getElementById('action-verb').textContent = isExact ? 'cravou a aposta de' : 'duvidou de';
+                document.getElementById('action-player-2').textContent = bidderName + '!';
+                roundActionOverlay.classList.remove('hidden');
+                const msgContainer = document.getElementById('round-action-message-container');
+                msgContainer.classList.remove('animate-slide-in-from-left', 'animate-fade-out');
+                msgContainer.classList.add('animate-slide-in-from-left');
+                setTimeout(() => {
+                    msgContainer.classList.remove('animate-slide-in-from-left');
+                    msgContainer.classList.add('animate-fade-out');
+                }, 1800);
+                return;
+            }
+
+            if (currentPhase === 'reveal') {
+                document.getElementById('round-result-message').innerHTML = roundInfo.message || '';
+                const allDiceReveal = document.getElementById('all-dice-reveal');
+                allDiceReveal.innerHTML = '';
+                const loserIds = roundInfo.losers || [];
+                for (const playerId in players) {
+                    const playerName = presences[playerId]?.[0]?.name || 'Jogador';
+                    const isLoser = loserIds.includes(playerId);
+                    const diceArray = players[playerId].dice || [];
+                    const diceHtml = diceArray.map((d, idx) => {
+                        const svg = diceSVGTags[d].replace('class="w-8 h-8"', 'class="w-10 h-10"');
+                        return (isLoser && idx === diceArray.length - 1)
+                            ? `<div class="inline-block dice-explode-animation">${svg}</div>`
+                            : `<div class="inline-block">${svg}</div>`;
+                    }).join('');
+                    const cls = isLoser ? 'p-3 rounded-lg bg-red-800/50 border border-red-600' : 'p-3 rounded-lg bg-gray-600';
+                    allDiceReveal.innerHTML += `<div class="${cls}"><p class="font-bold text-white mb-2">${escapeHtml(playerName)}:</p><div class="flex justify-center gap-2">${diceHtml}</div></div>`;
+                }
+                const remaining = Object.values(players).filter(p => p.diceCount > 0).length;
+                const isHost = currentUser.id === currentRoom?.creator_id;
+                const isGameOver = remaining < 2;
+                document.getElementById('close-round-result-btn').classList.toggle('hidden', isGameOver);
+                document.getElementById('end-game-buttons').classList.toggle('hidden', !isGameOver);
+                document.getElementById('final-back-to-lobby-btn').classList.toggle('hidden', !isGameOver || !isHost);
+                document.getElementById('final-leave-room-btn').classList.toggle('hidden', !isGameOver || isHost);
+                document.getElementById('round-result-title').textContent = isGameOver ? 'Fim de Jogo!' : 'Resultado da Rodada';
+                roundResultOverlay.classList.remove('hidden');
+                setTimeout(() => roundResultOverlay.classList.remove('opacity-0'), 100);
+                return;
+            }
+
+            historyMessages.innerHTML = '';
+            const bidHistory = Array.isArray(gameState?.bidHistory) ? gameState.bidHistory : [];
+            const bids = bidHistory.filter(item => item.type === 'bid');
+            const isNewBid = bids.length > lastRenderedBidCount;
+            lastRenderedBidCount = bids.length;
+
+            bids.slice().reverse().forEach((item, idx) => {
+                const msgDiv = document.createElement('div');
+                const bidderName = presences[item.playerId]?.[0]?.name || 'Jogador';
+                const isSelf = item.playerId === currentUser.id;
+                const dropClass = (isNewBid && idx === 0) ? ' animate-bid-drop-in' : '';
+                msgDiv.className = `p-3 rounded-lg w-full ${isSelf ? 'bg-blue-100 border border-blue-200' : 'bg-white shadow-sm border border-gray-200'}${dropClass}`;
+                msgDiv.innerHTML = `<p class="text-lg font-semibold ${isSelf ? 'text-blue-800' : 'text-gray-800'}">${escapeHtml(bidderName)}:</p>
+                    <div class="flex items-center gap-2 mt-1">
+                        <span class="text-gray-600 text-lg">Apostou: </span>
+                        <span class="font-bold text-2xl text-gray-900">${item.quantity} x</span>
+                        ${diceSVGTags[item.face].replace('class="w-8 h-8"', 'class="w-10 h-10"')}
+                    </div>`;
+                historyMessages.appendChild(msgDiv);
+            });
+
+            myDiceDisplay.innerHTML = '';
+            if (myPlayerState) {
+                const isNewRound = gameState.turn === 1;
+                if (isNewRound) playSound('dice-sound');
+                (myPlayerState.dice || []).forEach(d => {
+                    const dieDiv = document.createElement('div');
+                    const svgClass = isNewRound ? 'w-12 h-12 dice-roll-animation' : 'w-12 h-12';
+                    dieDiv.innerHTML = diceSVGTags[d].replace('class="w-8 h-8"', `class="${svgClass}"`);
+                    myDiceDisplay.appendChild(dieDiv);
+                });
+            }
+
+            const isMyTurn = currentUser.id === currentPlayer;
+            if (turnInfo) {
+                if (isMyTurn) {
+                    turnInfo.textContent = 'É a sua vez';
+                    turnInfo.className = 'flex-1 text-center text-lg sm:text-2xl font-bold truncate font-title text-[#e5a938]';
+                } else if (currentPlayer) {
+                    const currentTurnName = participantName(currentPlayer);
+                    turnInfo.textContent = `É a vez de ${currentTurnName}`;
+                    turnInfo.className = 'flex-1 text-center text-lg sm:text-2xl font-bold truncate font-title text-[#f3e9d2]';
+                } else {
+                    turnInfo.textContent = '';
+                }
+            }
+            playTurnBtnContainer.classList.toggle('hidden', !isMyTurn);
+            if (!isMyTurn) {
+                actionModalOverlay.classList.add('hidden');
+            }
+
+            if (isMyTurn) {
+                if (currentBid) {
+                    currentBidInput.quantity = currentBid.quantity;
+                    currentBidInput.face = currentBid.face < 6 ? currentBid.face + 1 : 6;
+                } else {
+                    currentBidInput = { quantity: 1, face: 1 };
+                }
+                updateBidUI();
+                challengeBtn.disabled = !currentBid;
+                exactBtn.disabled = !currentBid;
+                [challengeBtn, exactBtn].forEach(btn => {
+                    btn.classList.toggle('opacity-50', btn.disabled);
+                    btn.classList.toggle('cursor-not-allowed', btn.disabled);
+                });
+            }
+            setTimeout(() => { historyContainer.scrollTop = 0; }, 100);
+            scheduleBotActionIfNeeded();
+        }
+
+        const handleGameStateUpdateBroadcast = ({ payload }) => {
+            try {
+                gameStarted = payload.gameStarted;
+                gameState = payload.gameState;
+                if (!gameState) {
+                    lastRenderedBidCount = 0;
+                }
+                SoundEngine.updateBGMusic();
+
+                renderRoomUI();
+                if (payload.gameState) {
+                    if (payload.gameState.roundInfo?.phase === 'reveal') playSound('lose-die-sound');
+                    if (payload.reason === 'winner_declared') playSound('win-sound');
+                    renderGameUI();
+                }
+
+                const isHost = currentUser && currentRoom && currentUser.id === currentRoom.creator_id;
+                const currentPhase = gameState?.roundInfo?.phase;
+
+                if (isHost && (currentPhase === 'challenged' || currentPhase === 'exact_bid')) {
+                    setTimeout(async () => {
+                        if (!gameState) return;
+                        const { players, currentBid, roundInfo } = gameState;
+                        const actionTaker = roundInfo.actionTaker;
+                        const bidder = roundInfo.bidder;
+                        const actualQuantity = countDice(currentBid.face, players);
+                        const updatedPlayers = JSON.parse(JSON.stringify(players));
+                        const actionTakerName = escapeHtml(participantName(actionTaker));
+                        const bidderName = escapeHtml(participantName(bidder));
+                        const faceIcon = diceSVGTags[currentBid.face].replace('class="w-8 h-8"', 'class="w-6 h-6 inline-block"');
+
+                        let loser, losers = [], roundMessage;
+                        if (currentPhase === 'challenged') {
+                            const ok = actualQuantity >= currentBid.quantity;
+                            loser = ok ? actionTaker : bidder;
+                            losers = [loser];
+                            updatedPlayers[loser].diceCount = Math.max(0, updatedPlayers[loser].diceCount - 1);
+                            roundMessage = ok
+                                ? `O lance era <span class="text-green-400 font-bold">VERDADEIRO</span>! Havia ${actualQuantity} x ${faceIcon}.<br>${actionTakerName} perde um dado.`
+                                : `O lance era <span class="text-green-400 font-bold">FALSO</span>! Havia apenas ${actualQuantity} x ${faceIcon}.<br>${bidderName} perde um dado.`;
+                        } else {
+                            const ok = actualQuantity === currentBid.quantity;
+                            if (ok) {
+                                losers = Object.keys(updatedPlayers).filter(id => id !== actionTaker);
+                                losers.forEach(id => { updatedPlayers[id].diceCount = Math.max(0, updatedPlayers[id].diceCount - 1); });
+                                loser = actionTaker;
+                                roundMessage = `${actionTakerName} <span class="text-green-400 font-bold">CRAVOU</span>! Havia exatamente ${actualQuantity} x ${faceIcon}.<br>Todos os outros perdem um dado.`;
+                            } else {
+                                losers = [actionTaker];
+                                updatedPlayers[actionTaker].diceCount = Math.max(0, updatedPlayers[actionTaker].diceCount - 1);
+                                loser = actionTaker;
+                                roundMessage = `${actionTakerName} <span class="text-red-500 font-bold">ERROU</span>! Havia ${actualQuantity} x ${faceIcon}, não ${currentBid.quantity}.<br>Ele perde um dado.`;
+                            }
+                        }
+
+                        const remaining = Object.keys(updatedPlayers).filter(id => updatedPlayers[id].diceCount > 0);
+                        if (remaining.length === 1) {
+                            const winnerName = presences[remaining[0]]?.[0]?.name || 'O Vencedor';
+                            roundMessage += `<br><br><strong class="text-amber-400 text-xl">${escapeHtml(winnerName.toUpperCase())} É O VENCEDOR!</strong>`;
+                        }
+
+                        await updateAndBroadcastGameState({
+                            ...gameState,
+                            players: updatedPlayers,
+                            roundInfo: { ...roundInfo, phase: 'reveal', loser, losers, actualQuantity, message: roundMessage }
+                        }, true, 'round_reveal');
+                    }, 2200);
+                }
+
+                if (isHost && gameState?.roundInfo?.phase === 'reveal') {
+                    const remaining = Object.values(gameState.players).filter(p => p.diceCount > 0).length;
+                    if (remaining >= 2) {
+                        if (nextRoundTimeoutId) clearTimeout(nextRoundTimeoutId);
+                        nextRoundTimeoutId = setTimeout(handleNextRound, 1400);
+                    }
+                }
+            } finally {
+                toggleLoading(false);
+            }
+        };
+
+        async function handleNextRound() {
+            if (!gameState || !currentUser || currentUser.id !== currentRoom?.creator_id) return;
+            toggleLoading(true);
+            try {
+                const playersNext = { ...gameState.players };
+                let turnOrderNext = [...gameState.turnOrder];
+                for (const id in playersNext) {
+                    if (playersNext[id].diceCount <= 0) {
+                        delete playersNext[id];
+                        turnOrderNext = turnOrderNext.filter(x => x !== id);
+                    }
+                }
+                if (turnOrderNext.length < 2) {
+                    await updateAndBroadcastGameState({ ...gameState, players: playersNext, gameWinner: turnOrderNext[0] || null }, false, 'winner_declared');
+                    return;
+                }
+                const nextPlayerId = turnOrderNext.includes(gameState.roundInfo.loser) ? gameState.roundInfo.loser : turnOrderNext[0];
+                const nextState = {
+                    ...gameState,
+                    players: playersNext,
+                    turnOrder: turnOrderNext,
+                    currentBid: null,
+                    lastBidder: null,
+                    turn: 1,
+                    round: gameState.round + 1,
+                    currentPlayer: nextPlayerId,
+                    roundInfo: { phase: 'bidding', actionTaker: null, bidder: null, challenger: null, loser: null, losers: [], actualQuantity: 0, message: '' },
+                    bidHistory: [{ type: 'status', message: `Rodada ${gameState.round + 1} começou!` }]
+                };
+                for (const id in nextState.players) {
+                    nextState.players[id].dice = Array.from({ length: nextState.players[id].diceCount }, () => Math.floor(Math.random() * 6) + 1);
+                }
+                await updateAndBroadcastGameState(nextState, true);
+            } finally {
+                setTimeout(() => toggleLoading(false), 400);
+            }
+        }
+
+        function handlePresenceSync(newState) {
+            presences = newState;
+            participantsList.innerHTML = '';
+            const ids = Object.keys(newState);
+            if (!ids.length) {
+                participantsList.innerHTML = '<li class="text-gray-500">Ninguém aqui ainda...</li>';
+            } else {
+                ids.forEach(id => {
+                    const name = newState[id]?.[0]?.name || 'Usuário';
+                    const li = document.createElement('li');
+                    li.textContent = `${name}${id === currentUser?.id ? ' (Você)' : ''}`;
+                    participantsList.appendChild(li);
+                });
+            }
+            if (!settingsModal.classList.contains('hidden')) populateRoomInfo();
+            renderRoomUI();
+        }
+
+        function createRoomChannel(roomCode) {
+            const listeners = new Map();
+            let connected = false;
+            const isHost = currentUser.id === currentRoom.creator_id;
+            const hostPeerId = `liar-dice-${roomCode}`;
+            const dispatch = (event, payload) => (listeners.get(event) || []).forEach(fn => fn(event === 'presence_leave' ? payload : { payload }));
+            const sendToGuests = msg => hostConnections.forEach(c => { if (c.open) c.send(msg); });
+
+            return {
+                on(type, options, handler) {
+                    const ev = type === 'presence' && options.event === 'leave' ? 'presence_leave' : options.event;
+                    listeners.set(ev, [...(listeners.get(ev) || []), handler]);
+                    return this;
+                },
+                presenceState: () => presences,
+                send(message) {
+                    if (isHost) { dispatch(message.event, message.payload); sendToGuests(message); }
+                    else if (hostConnection?.open) hostConnection.send(message);
+                    return Promise.resolve();
+                },
+                subscribe(cb) {
+                    return new Promise((resolve, reject) => {
+                        if (!window.Peer) return reject(new Error('WebRTC indisponível.'));
+                        const t = setTimeout(() => reject(new Error('Tempo esgotado ao conectar.')), 15000);
+                        peer = isHost ? new Peer(hostPeerId) : new Peer();
+                        peer.on('open', () => {
+                            if (isHost) {
+                                presences = { [currentUser.id]: [{ name: currentUser.user_metadata.name }] };
+                                channelSubscribedAt = Date.now();
+                                connected = true;
+                                cb('SUBSCRIBED');
+                                handlePresenceSync(presences);
+                                clearTimeout(t); resolve();
+                                return;
+                            }
+                            hostConnection = peer.connect(hostPeerId, { reliable: true });
+                            hostConnection.on('open', () => {
+                                connected = true; cb('SUBSCRIBED');
+                                hostConnection.send({ event: 'join', payload: { id: currentUser.id, name: currentUser.user_metadata.name } });
+                                clearTimeout(t); resolve();
+                            });
+                            hostConnection.on('data', msg => {
+                                if (msg.event === 'room_snapshot') {
+                                    currentRoom.creator_id = msg.payload.creatorId;
+                                    gameStarted = msg.payload.gameStarted;
+                                    gameState = msg.payload.gameState;
+                                    presences = msg.payload.presences;
+                                    handlePresenceSync(presences);
+                                    if (gameState) renderGameUI();
+                                } else if (msg.event === 'presence_update') {
+                                    presences = msg.payload; handlePresenceSync(presences);
+                                } else dispatch(msg.event, msg.payload);
+                            });
+                        });
+                        peer.on('error', err => { clearTimeout(t); cb('ERROR'); reject(err); });
+                        if (isHost) {
+                            peer.on('connection', conn => {
+                                conn.on('data', msg => {
+                                    if (msg.event === 'join') {
+                                        hostConnections.set(msg.payload.id, conn);
+                                        presences[msg.payload.id] = [{ name: msg.payload.name }];
+                                        conn.send({ event: 'room_snapshot', payload: { creatorId: currentRoom.creator_id, presences, gameStarted, gameState } });
+                                        sendToGuests({ event: 'presence_update', payload: presences });
+                                        handlePresenceSync(presences);
+                                    } else {
+                                        dispatch(msg.event, msg.payload);
+                                        sendToGuests(msg);
+                                    }
+                                });
+                            });
+                        }
+                    });
+                }
+            };
+        }
+
+        async function leaveRoomRealtime() {
+            if (botTimerId) { clearTimeout(botTimerId); botTimerId = null; }
+            if (!currentRoomChannel) return;
+            try { peer?.destroy(); } finally {
+                currentRoomChannel = null; peer = null; hostConnection = null; hostConnections.clear();
+            }
+        }
+
+        startBotGameBtn.addEventListener('click', async () => {
+            if (!currentUser) { showToast('Informe seu nome primeiro.'); return; }
+            const botCount = Math.min(10, Math.max(1, parseInt(botCountSelect.value, 10) || 1));
+            toggleLoading(true);
+            try {
+                await leaveRoomRealtime();
+                isBotGame = true;
+                botIds = Array.from({ length: botCount }, (_, i) => `bot-${i + 1}`);
+                currentRoom = { room_code: 'SOLO-BOT', creator_id: currentUser.id };
+                roomCodeDisplay.textContent = 'SOLO-BOT';
+                presences = { [currentUser.id]: [{ name: currentUser.user_metadata.name }] };
+                botIds.forEach((id, i) => { presences[id] = [{ name: `Bot ${i + 1}` }]; });
+
+                const playerIds = [currentUser.id, ...botIds];
+                const newGameState = createInitialGameState(playerIds, currentUser.id);
+                for (const id in newGameState.players) {
+                    newGameState.players[id].dice = Array.from({ length: 5 }, () => Math.floor(Math.random() * 6) + 1);
+                }
+                showView('room-view');
+                await updateAndBroadcastGameState(newGameState, true);
+            } finally {
+                toggleLoading(false);
+            }
+        });
+
+        createRoomBtn.addEventListener('click', async () => {
+            if (!currentUser) return;
+            toggleLoading(true);
+            try {
+                isBotGame = false; botIds = [];
+                const code = generateRoomCode();
+                currentRoom = { room_code: code, creator_id: currentUser.id };
+                roomCodeDisplay.textContent = code;
+                currentRoomChannel = createRoomChannel(code);
+                currentRoomChannel.on('broadcast', { event: 'game_state_update' }, handleGameStateUpdateBroadcast);
+                await currentRoomChannel.subscribe(() => {});
+                showView('room-view');
+                renderRoomUI();
+            } finally {
+                toggleLoading(false);
+            }
+        });
+
+        joinRoomForm.addEventListener('submit', async e => {
+            e.preventDefault();
+            const code = roomCodeInput.value.trim();
+            if (!code) return;
+            toggleLoading(true);
+            try {
+                isBotGame = false; botIds = [];
+                currentRoom = { room_code: code, creator_id: null };
+                roomCodeDisplay.textContent = code;
+                currentRoomChannel = createRoomChannel(code);
+                currentRoomChannel.on('broadcast', { event: 'game_state_update' }, handleGameStateUpdateBroadcast);
+                await currentRoomChannel.subscribe(() => {});
+                showView('room-view');
+                renderRoomUI();
+            } finally {
+                toggleLoading(false);
+            }
+        });
+
+        async function leaveRoom() {
+            playSound('leave-room-sound');
+            await leaveRoomRealtime();
+            isBotGame = false; botIds = [];
+            currentRoom = null; gameStarted = false; gameState = null; presences = {};
+            lastRenderedBidCount = 0;
+            setRoomViewMode(false);
+            showView('lobby-view');
+        }
+
+        leaveRoomBtn.addEventListener('click', leaveRoom);
+        backToLobbyBtn.addEventListener('click', leaveRoom);
+        const finalLeaveRoomBtn = document.getElementById('final-leave-room-btn');
+        finalLeaveRoomBtn.addEventListener('click', leaveRoom);
+
+        function updateBidUI() {
+            bidQuantityDisplay.textContent = currentBidInput.quantity;
+            bidFaceDisplay.innerHTML = `<svg class="w-10 h-10"><use href="#dice-${currentBidInput.face}"></use></svg>`;
+        }
+        playTurnBtn.addEventListener('click', () => {
+            if (!gameState || currentUser?.id !== gameState.currentPlayer) return;
+            actionModalOverlay.classList.remove('hidden');
+        });
+        closeActionModalBtn.addEventListener('click', () => {
+            actionModalOverlay.classList.add('hidden');
+        });
+        actionModalOverlay.addEventListener('click', (e) => {
+            if (e.target === actionModalOverlay) {
+                actionModalOverlay.classList.add('hidden');
+            }
+        });
+        decreaseQuantityBtn.addEventListener('click', () => {
+            const minQty = gameState?.currentBid?.quantity || 1;
+            if (currentBidInput.quantity > minQty) { currentBidInput.quantity--; updateBidUI(); }
+        });
+        increaseQuantityBtn.addEventListener('click', () => { currentBidInput.quantity++; updateBidUI(); });
+        decreaseFaceBtn.addEventListener('click', () => { currentBidInput.face = currentBidInput.face > 1 ? currentBidInput.face - 1 : 6; updateBidUI(); });
+        increaseFaceBtn.addEventListener('click', () => { currentBidInput.face = currentBidInput.face < 6 ? currentBidInput.face + 1 : 1; updateBidUI(); });
+
+        bidBtn.addEventListener('click', async () => {
+            if (!gameState || currentUser.id !== gameState.currentPlayer) return;
+            const { quantity, face } = currentBidInput;
+            const cb = gameState.currentBid;
+            if (cb && (quantity < cb.quantity || (quantity === cb.quantity && face <= cb.face))) {
+                showToast('Seu lance deve ser maior que o lance atual.');
+                return;
+            }
+            actionModalOverlay.classList.add('hidden');
+            const nextPlayerId = getNextPlayerId(gameState.turnOrder, gameState.players, currentUser.id);
+            const nextHistory = [...gameState.bidHistory, { type: 'bid', playerId: currentUser.id, quantity, face }];
+            await updateAndBroadcastGameState({
+                ...gameState,
+                currentBid: { quantity, face },
+                lastBidder: currentUser.id,
+                currentPlayer: nextPlayerId,
+                turn: gameState.turn + 1,
+                bidHistory: nextHistory
+            }, true);
+        });
+
+        challengeBtn.addEventListener('click', async () => {
+            if (!gameState || currentUser.id !== gameState.currentPlayer || !gameState.currentBid) return;
+            actionModalOverlay.classList.add('hidden');
+            await updateAndBroadcastGameState({
+                ...gameState,
+                roundInfo: { ...gameState.roundInfo, phase: 'challenged', actionTaker: currentUser.id, bidder: gameState.lastBidder }
+            }, true);
+        });
+
+        exactBtn.addEventListener('click', async () => {
+            if (!gameState || currentUser.id !== gameState.currentPlayer || !gameState.currentBid) return;
+            actionModalOverlay.classList.add('hidden');
+            await updateAndBroadcastGameState({
+                ...gameState,
+                roundInfo: { ...gameState.roundInfo, phase: 'exact_bid', actionTaker: currentUser.id, bidder: gameState.lastBidder }
+            }, true);
+        });
+
+        closeRoundResultBtn.addEventListener('click', () => document.getElementById('round-result-overlay').classList.add('hidden'));
+
+        function populateRoomInfo() {
+            modalRoomCode.textContent = currentRoom?.room_code || '';
+            modalHostName.textContent = presences[currentRoom?.creator_id]?.[0]?.name || 'Anfitrião';
+            modalParticipantsList.innerHTML = '';
+            Object.keys(presences).forEach(id => {
+                const li = document.createElement('li');
+                li.textContent = presences[id]?.[0]?.name || 'Jogador';
+                modalParticipantsList.appendChild(li);
+            });
+            modalHostControls.classList.toggle('hidden', currentUser?.id !== currentRoom?.creator_id || !gameStarted);
+            document.getElementById('modal-round-info').classList.toggle('hidden', !gameStarted);
+            if (gameState) document.getElementById('modal-round-number').textContent = gameState.round;
+        }
+
+        musicToggleBtn.addEventListener('click', () => SoundEngine.toggleMusic());
+        settingsBtn.addEventListener('click', () => {
+            populateRoomInfo();
+            settingsRoomView.classList.remove('hidden');
+            settingsModal.classList.remove('hidden');
+        });
+        closeModalBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
+        modalLogoutBtn.addEventListener('click', () => { settingsModal.classList.add('hidden'); leaveRoom(); });
+        endGameBtn.addEventListener('click', async () => {
+            settingsModal.classList.add('hidden');
+            await updateAndBroadcastGameState(null, false);
+        });
+
+        document.getElementById('final-back-to-lobby-btn').addEventListener('click', async () => {
+            document.getElementById('round-result-overlay').classList.add('hidden');
+            await updateAndBroadcastGameState(null, false);
+        });
+
+        playerNameForm.addEventListener('submit', e => {
+            e.preventDefault();
+            const name = playerNameInput.value.trim();
+            if (!name) return;
+            localStorage.setItem('player-name', name);
+            currentUser = createPlayer(name);
+            welcomeMessage.textContent = `Bem-vindo, ${name}`;
+            showView('lobby-view');
+        });
+
+        logoutBtn.addEventListener('click', () => { currentUser = null; showView('auth-view'); });
+        document.getElementById('proceed-btn').addEventListener('click', () => showView('auth-view'));
+        document.getElementById('initial-how-to-play-btn').addEventListener('click', () => showView('how-to-play-view'));
+        howToPlayBtn.addEventListener('click', () => showView('how-to-play-view'));
+        backToLobbyFromHowToPlayBtn.addEventListener('click', () => showView(lastMainView || 'lobby-view'));
+
+        const savedName = localStorage.getItem('player-name');
+        if (savedName) playerNameInput.value = savedName;
+        showView(savedName ? 'auth-view' : 'initial-view');
+        toggleLoading(false);
+    </script>
+</body>
+</html>
