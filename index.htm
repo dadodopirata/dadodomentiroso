@@ -579,6 +579,7 @@
             });
             return {
                 players,
+                registeredPlayerIds: [...playerIds],
                 turnOrder: [...playerIds],
                 currentPlayer: firstPlayerId,
                 currentBid: null,
@@ -588,6 +589,7 @@
                 gameWinner: null,
                 bidHistory: [],
                 roundResults: [],
+                roomEvents: [],
                 currentTurnMessage: '',
                 roundInfo: {
                     phase: 'bidding',
@@ -731,7 +733,11 @@
         }
 
         function createPlayer(name) {
-            const id = crypto.randomUUID();
+            let id = localStorage.getItem('player-id');
+            if (!id) {
+                id = crypto.randomUUID();
+                localStorage.setItem('player-id', id);
+            }
             return { id, email: name, user_metadata: { name } };
         }
         function participantName(id) { return presences[id]?.[0]?.name || 'Jogador'; }
@@ -1027,6 +1033,14 @@
             }
 
             const bidHistory = Array.isArray(gameState?.bidHistory) ? gameState.bidHistory : [];
+            const roomEvents = Array.isArray(gameState?.roomEvents) ? gameState.roomEvents : [];
+            roomEvents.forEach(roomEvent => {
+                const eventMessage = document.createElement('div');
+                eventMessage.className = 'p-2 rounded-lg w-full bg-amber-100 border border-amber-300 text-center text-amber-900 font-semibold';
+                eventMessage.textContent = `${roomEvent.playerName} ${roomEvent.action === 'left' ? 'saiu da sala' : 'retornou à sala'}.`;
+                historyMessages.appendChild(eventMessage);
+            });
+
             const bids = bidHistory.filter(item => item.type === 'bid');
             const isNewBid = bids.length > lastRenderedBidCount;
             lastRenderedBidCount = bids.length;
@@ -1245,6 +1259,44 @@
             renderRoomUI();
         }
 
+        function applyRoomEvent(roomEvent) {
+            if (!gameState || !roomEvent || !['left', 'returned'].includes(roomEvent.action)) return;
+            const roomEvents = Array.isArray(gameState.roomEvents) ? gameState.roomEvents : [];
+            if (roomEvents.some(event => event.id === roomEvent.id)) return;
+            gameState = { ...gameState, roomEvents: [...roomEvents, roomEvent] };
+            renderGameUI();
+        }
+
+        function recordRoomEvent(action, playerId, playerName) {
+            if (!gameState) return;
+            const roomEvent = { id: crypto.randomUUID(), action, playerId, playerName };
+            applyRoomEvent(roomEvent);
+            currentRoomChannel?.send({
+                type: 'broadcast',
+                event: 'room_event_update',
+                payload: { roomEvent }
+            });
+        }
+
+        function handleRoomEventBroadcast({ payload }) {
+            applyRoomEvent(payload?.roomEvent);
+        }
+
+        function handleRejectedJoin(message) {
+            showToast(message);
+            leaveRoomRealtime().then(() => {
+                currentRoom = null;
+                gameStarted = false;
+                gameState = null;
+                presences = {};
+                setRoomViewMode(false);
+                showView('lobby-view');
+            }, error => {
+                console.error('Não foi possível sair da sala recusada.', error);
+                showToast('Não foi possível desconectar da sala.');
+            });
+        }
+
         function createRoomChannel(roomCode) {
             const listeners = new Map();
             let connected = false;
@@ -1294,6 +1346,8 @@
                                     presences = msg.payload.presences;
                                     handlePresenceSync(presences);
                                     if (gameState) renderGameUI();
+                                } else if (msg.event === 'join_rejected') {
+                                    handleRejectedJoin(msg.payload?.message || 'Esta partida já começou e não aceita novos jogadores.');
                                 } else if (msg.event === 'presence_update') {
                                     presences = msg.payload; handlePresenceSync(presences);
                                 } else dispatch(msg.event, msg.payload);
@@ -1302,10 +1356,32 @@
                         peer.on('error', err => { clearTimeout(t); cb('ERROR'); reject(err); });
                         if (isHost) {
                             peer.on('connection', conn => {
+                                let connectedPlayerId = null;
                                 conn.on('data', msg => {
                                     if (msg.event === 'join') {
-                                        hostConnections.set(msg.payload.id, conn);
-                                        presences[msg.payload.id] = [{ name: msg.payload.name }];
+                                        const playerId = msg.payload?.id;
+                                        const playerName = msg.payload?.name;
+                                        const registeredPlayerIds = Array.isArray(gameState?.registeredPlayerIds)
+                                            ? gameState.registeredPlayerIds
+                                            : [...new Set([...(gameState?.turnOrder || []), ...Object.keys(gameState?.players || {})])];
+                                        const matchAlreadyStarted = Boolean(gameStarted || gameState?.registeredPlayerIds?.length || gameState?.gameWinner);
+                                        if (typeof playerId !== 'string' || typeof playerName !== 'string' ||
+                                            (matchAlreadyStarted && !registeredPlayerIds.includes(playerId))) {
+                                            conn.send({
+                                                event: 'join_rejected',
+                                                payload: { message: 'A partida já começou. Apenas jogadores que já estavam nela podem retornar.' }
+                                            });
+                                            conn.close();
+                                            return;
+                                        }
+
+                                        const wasAway = !presences[playerId];
+                                        const previousConnection = hostConnections.get(playerId);
+                                        connectedPlayerId = playerId;
+                                        hostConnections.set(playerId, conn);
+                                        if (previousConnection && previousConnection !== conn) previousConnection.close();
+                                        presences[playerId] = [{ name: playerName }];
+                                        if (wasAway && matchAlreadyStarted) recordRoomEvent('returned', playerId, playerName);
                                         conn.send({ event: 'room_snapshot', payload: { creatorId: currentRoom.creator_id, presences, gameStarted, gameState } });
                                         sendToGuests({ event: 'presence_update', payload: presences });
                                         handlePresenceSync(presences);
@@ -1313,6 +1389,17 @@
                                         dispatch(msg.event, msg.payload);
                                         sendToGuests(msg);
                                     }
+                                });
+                                conn.on('close', () => {
+                                    if (!connectedPlayerId || hostConnections.get(connectedPlayerId) !== conn) return;
+                                    const playerName = presences[connectedPlayerId]?.[0]?.name || 'Jogador';
+                                    hostConnections.delete(connectedPlayerId);
+                                    delete presences[connectedPlayerId];
+                                    if (gameState?.registeredPlayerIds?.includes(connectedPlayerId)) {
+                                        recordRoomEvent('left', connectedPlayerId, playerName);
+                                    }
+                                    sendToGuests({ event: 'presence_update', payload: presences });
+                                    handlePresenceSync(presences);
                                 });
                             });
                         }
@@ -1364,6 +1451,7 @@
                 roomCodeDisplay.textContent = code;
                 currentRoomChannel = createRoomChannel(code);
                 currentRoomChannel.on('broadcast', { event: 'game_state_update' }, handleGameStateUpdateBroadcast);
+                currentRoomChannel.on('broadcast', { event: 'room_event_update' }, handleRoomEventBroadcast);
                 await currentRoomChannel.subscribe(() => {});
                 showView('room-view');
                 renderRoomUI();
@@ -1383,6 +1471,7 @@
                 roomCodeDisplay.textContent = code;
                 currentRoomChannel = createRoomChannel(code);
                 currentRoomChannel.on('broadcast', { event: 'game_state_update' }, handleGameStateUpdateBroadcast);
+                currentRoomChannel.on('broadcast', { event: 'room_event_update' }, handleRoomEventBroadcast);
                 await currentRoomChannel.subscribe(() => {});
                 showView('room-view');
                 renderRoomUI();
