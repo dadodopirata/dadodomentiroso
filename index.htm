@@ -168,7 +168,7 @@
 
         <!-- View inicial -->
         <div id="initial-view" class="hidden text-[#4a2c2a] max-w-md mx-auto flex flex-col gap-4">
-            <button id="proceed-btn" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33]">Entrar</button>
+            <button id="proceed-btn" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-green-900">Entrar</button>
             <button id="initial-how-to-play-btn" class="w-full bg-[#4a2c2a] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#2c1a1a]">Como Jogar</button>
         </div>
 
@@ -193,7 +193,7 @@
                 <label for="room-code-input" class="block text-sm font-bold mb-2">Entrar em uma Sala</label>
                 <div class="flex">
                     <input type="text" id="room-code-input" required inputmode="numeric" maxlength="6" pattern="[0-9]{6}" class="flex-1 px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-l-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Digite o código">
-                    <button type="submit" class="bg-[#003366] text-white font-bold py-2 px-4 rounded-r-lg transition-transform transform hover:scale-105 border-b-4 border-t-2 border-r-2 border-[#001a33]">Entrar</button>
+                    <button type="submit" class="bg-green-700 hover:bg-green-800 text-white font-bold py-2 px-4 rounded-r-lg transition-transform transform hover:scale-105 border-b-4 border-t-2 border-r-2 border-green-900">Entrar</button>
                 </div>
             </form>
 
@@ -213,8 +213,8 @@
                         <option value="9">9 Bots</option>
                         <option value="10">10 Bots</option>
                     </select>
-                    <button id="start-bot-game-btn" type="button" class="flex-1 bg-[#4a2c2a] text-white font-bold py-2 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#2c1a1a]">
-                        Iniciar Solo
+                    <button id="start-bot-game-btn" type="button" class="flex-1 bg-green-700 hover:bg-green-800 text-white font-bold py-2 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-green-900">
+                        Iniciar Jogo Solo
                     </button>
                 </div>
             </div>
@@ -762,7 +762,7 @@
                 const btn = document.createElement('button');
                 btn.id = 'game-action-btn';
                 btn.textContent = 'Iniciar Jogo';
-                btn.className = 'w-full font-bold py-2 px-4 rounded-lg transition duration-300 bg-black text-white hover:bg-gray-800';
+                btn.className = 'w-full font-bold py-2 px-4 rounded-lg transition duration-300 bg-green-700 text-white hover:bg-green-800 border-b-4 border-green-900';
                 btn.addEventListener('click', handleGameAction);
                 if (Object.keys(presences).length < 2) {
                     btn.disabled = true;
