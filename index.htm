@@ -587,6 +587,7 @@
                 round: 1,
                 gameWinner: null,
                 bidHistory: [],
+                roundResults: [],
                 currentTurnMessage: '',
                 roundInfo: {
                     phase: 'bidding',
@@ -596,7 +597,8 @@
                     loser: null,
                     losers: [],
                     actualQuantity: 0,
-                    message: ''
+                    message: '',
+                    roundSummary: ''
                 }
             };
         }
@@ -645,6 +647,7 @@
         const turnInfo = document.getElementById('turn-info');
         const playTurnBtnContainer = document.getElementById('play-turn-btn-container');
         const playTurnBtn = document.getElementById('play-turn-btn');
+        const bottomPanel = document.getElementById('bottom-panel');
         const actionModalOverlay = document.getElementById('action-modal-overlay');
         const closeActionModalBtn = document.getElementById('close-action-modal-btn');
         const bidBtn = document.getElementById('bid-btn');
@@ -938,7 +941,9 @@
 
             const { players, currentPlayer, currentBid, roundInfo } = gameState;
             const myPlayerState = players[currentUser.id];
+            const isSpectator = !myPlayerState || myPlayerState.diceCount <= 0;
             const currentPhase = roundInfo?.phase;
+            bottomPanel.classList.toggle('hidden', isSpectator);
 
             if (currentPhase === 'challenged' || currentPhase === 'exact_bid') {
                 const actionTakerName = presences[roundInfo.actionTaker]?.[0]?.name || 'Jogador';
@@ -991,6 +996,36 @@
             }
 
             historyMessages.innerHTML = '';
+            if (isSpectator) {
+                const spectatorPanel = document.createElement('div');
+                spectatorPanel.className = 'p-4 rounded-lg w-full bg-[#f3e9d2] border-2 border-[#e5a938] text-[#4a2c2a] shadow-md';
+                const spectatorTitle = document.createElement('p');
+                spectatorTitle.className = 'font-bold text-lg mb-3';
+                spectatorTitle.textContent = 'Resultados das rodadas';
+                spectatorPanel.appendChild(spectatorTitle);
+
+                const roundResults = Array.isArray(gameState.roundResults) ? [...gameState.roundResults].reverse() : [];
+                if (roundResults.length === 0) {
+                    const emptyMessage = document.createElement('p');
+                    emptyMessage.textContent = 'Os resultados aparecerão aqui ao fim de cada rodada.';
+                    spectatorPanel.appendChild(emptyMessage);
+                } else {
+                    roundResults.forEach(result => {
+                        const resultItem = document.createElement('div');
+                        resultItem.className = 'border-t border-[#d8c7a6] py-2 first:border-t-0';
+                        const roundLabel = document.createElement('p');
+                        roundLabel.className = 'font-bold';
+                        roundLabel.textContent = `Rodada ${result.round}`;
+                        const summary = document.createElement('p');
+                        summary.className = 'text-sm sm:text-base';
+                        summary.textContent = result.summary;
+                        resultItem.append(roundLabel, summary);
+                        spectatorPanel.appendChild(resultItem);
+                    });
+                }
+                historyMessages.appendChild(spectatorPanel);
+            }
+
             const bidHistory = Array.isArray(gameState?.bidHistory) ? gameState.bidHistory : [];
             const bids = bidHistory.filter(item => item.type === 'bid');
             const isNewBid = bids.length > lastRenderedBidCount;
@@ -1012,7 +1047,7 @@
             });
 
             myDiceDisplay.innerHTML = '';
-            if (myPlayerState) {
+            if (myPlayerState && !isSpectator) {
                 const isNewRound = gameState.turn === 1;
                 if (isNewRound) playSound('dice-sound');
                 (myPlayerState.dice || []).forEach(d => {
@@ -1025,7 +1060,10 @@
 
             const isMyTurn = currentUser.id === currentPlayer;
             if (turnInfo) {
-                if (isMyTurn) {
+                if (isSpectator) {
+                    turnInfo.textContent = 'Você foi eliminado — assistindo à partida';
+                    turnInfo.className = 'flex-1 text-center text-sm sm:text-lg font-bold truncate font-title text-[#e5a938]';
+                } else if (isMyTurn) {
                     turnInfo.textContent = 'É a sua vez';
                     turnInfo.className = 'flex-1 text-center text-lg sm:text-2xl font-bold truncate font-title text-[#e5a938]';
                 } else if (currentPlayer) {
@@ -1091,7 +1129,7 @@
                         const bidderName = escapeHtml(participantName(bidder));
                         const faceIcon = diceSVGTags[currentBid.face].replace('class="w-8 h-8"', 'class="w-6 h-6 inline-block"');
 
-                        let loser, losers = [], roundMessage;
+                        let loser, losers = [], roundMessage, roundSummary;
                         if (currentPhase === 'challenged') {
                             const ok = actualQuantity >= currentBid.quantity;
                             loser = ok ? actionTaker : bidder;
@@ -1100,6 +1138,9 @@
                             roundMessage = ok
                                 ? `O lance era <span class="text-green-400 font-bold">VERDADEIRO</span>! Havia ${actualQuantity} x ${faceIcon}.<br>${actionTakerName} perde um dado.`
                                 : `O lance era <span class="text-green-400 font-bold">FALSO</span>! Havia apenas ${actualQuantity} x ${faceIcon}.<br>${bidderName} perde um dado.`;
+                            roundSummary = ok
+                                ? `Lance verdadeiro: ${participantName(bidder)} acertou; ${participantName(actionTaker)} perde um dado. Havia ${actualQuantity} dados com a face ${currentBid.face}.`
+                                : `Lance falso: ${participantName(actionTaker)} acertou; ${participantName(bidder)} perde um dado. Havia ${actualQuantity} dados com a face ${currentBid.face}.`;
                         } else {
                             const ok = actualQuantity === currentBid.quantity;
                             if (ok) {
@@ -1107,11 +1148,13 @@
                                 losers.forEach(id => { updatedPlayers[id].diceCount = Math.max(0, updatedPlayers[id].diceCount - 1); });
                                 loser = actionTaker;
                                 roundMessage = `${actionTakerName} <span class="text-green-400 font-bold">CRAVOU</span>! Havia exatamente ${actualQuantity} x ${faceIcon}.<br>Todos os outros perdem um dado.`;
+                                roundSummary = `${participantName(actionTaker)} cravou corretamente: havia exatamente ${actualQuantity} dados com a face ${currentBid.face}. Todos os outros jogadores perdem um dado.`;
                             } else {
                                 losers = [actionTaker];
                                 updatedPlayers[actionTaker].diceCount = Math.max(0, updatedPlayers[actionTaker].diceCount - 1);
                                 loser = actionTaker;
                                 roundMessage = `${actionTakerName} <span class="text-red-500 font-bold">ERROU</span>! Havia ${actualQuantity} x ${faceIcon}, não ${currentBid.quantity}.<br>Ele perde um dado.`;
+                                roundSummary = `${participantName(actionTaker)} errou a aposta exata: havia ${actualQuantity}, não ${currentBid.quantity}, dados com a face ${currentBid.face}. Ele perde um dado.`;
                             }
                         }
 
@@ -1119,12 +1162,13 @@
                         if (remaining.length === 1) {
                             const winnerName = presences[remaining[0]]?.[0]?.name || 'O Vencedor';
                             roundMessage += `<br><br><strong class="text-amber-400 text-xl">${escapeHtml(winnerName.toUpperCase())} É O VENCEDOR!</strong>`;
+                            roundSummary += ` ${winnerName} venceu a partida!`;
                         }
 
                         await updateAndBroadcastGameState({
                             ...gameState,
                             players: updatedPlayers,
-                            roundInfo: { ...roundInfo, phase: 'reveal', loser, losers, actualQuantity, message: roundMessage }
+                            roundInfo: { ...roundInfo, phase: 'reveal', loser, losers, actualQuantity, message: roundMessage, roundSummary }
                         }, true, 'round_reveal');
                     }, 2200);
                 }
@@ -1167,7 +1211,11 @@
                     turn: 1,
                     round: gameState.round + 1,
                     currentPlayer: nextPlayerId,
-                    roundInfo: { phase: 'bidding', actionTaker: null, bidder: null, challenger: null, loser: null, losers: [], actualQuantity: 0, message: '' },
+                    roundResults: [
+                        ...(Array.isArray(gameState.roundResults) ? gameState.roundResults : []),
+                        ...(gameState.roundInfo.roundSummary ? [{ round: gameState.round, summary: gameState.roundInfo.roundSummary }] : [])
+                    ],
+                    roundInfo: { phase: 'bidding', actionTaker: null, bidder: null, challenger: null, loser: null, losers: [], actualQuantity: 0, message: '', roundSummary: '' },
                     bidHistory: [{ type: 'status', message: `Rodada ${gameState.round + 1} começou!` }]
                 };
                 for (const id in nextState.players) {
