@@ -226,25 +226,50 @@
         </div>
 
         <!-- Como jogar -->
-        <div id="how-to-play-view" class="hidden text-[#4a2c2a] prose max-w-2xl mx-auto">
-            <h2 class="text-3xl font-bold text-center mb-4 font-title">Como Jogar</h2>
-            <h3>Objetivo</h3>
-            <p>Seja o último jogador com dados. Para isso, blefe sobre os dados na mesa e tente descobrir quando os outros jogadores estão blefando.</p>
-            <h3>O Jogo</h3>
-            <ul>
-                <li>Cada jogador começa com 5 dados de seis faces.</li>
-                <li>No início de cada rodada, todos rolam seus dados em segredo. Você só pode ver os seus próprios dados.</li>
-                <li>O primeiro jogador faz um lance sobre a quantidade total de uma face entre todos os dados da mesa. Por exemplo: “Aposto que há três dados com a face 4”.</li>
-                <li>Na sua vez, aumente o lance ou escolha <strong>Duvidar</strong> ou <strong>Cravar</strong>.</li>
-            </ul>
-            <h3>Aumentar o lance</h3>
-            <p>O próximo lance deve ser maior: aumente a quantidade de dados apostada ou, mantendo a mesma quantidade, escolha uma face maior. Por exemplo, depois de “três 4”, você pode apostar “quatro 4” ou “três 5”.</p>
-            <h3>Duvidar</h3>
-            <p>Se você duvidar do lance, todos revelam seus dados. Se houver pelo menos a quantidade apostada daquela face, o lance era verdadeiro e quem duvidou perde um dado. Se houver menos, o lance era falso e quem apostou perde um dado.</p>
-            <h3>Cravar (aposta exata)</h3>
-            <p>Crave se acreditar que há exatamente a quantidade apostada daquela face. Se acertar, todos os outros jogadores perdem um dado. Se errar, quem cravou perde um dado.</p>
-            <h3>Fim do jogo</h3>
-            <p>Quem perde todos os dados é eliminado. A última pessoa com dados restantes vence.</p>
+        <div id="how-to-play-view" class="hidden text-[#4a2c2a] max-w-2xl mx-auto">
+            <h2 class="text-3xl sm:text-4xl font-bold text-center mb-2 font-title">Como Jogar</h2>
+            <p class="text-center text-sm sm:text-base mb-6">Leia as regras, prepare seus dados e descubra quem está blefando!</p>
+
+            <div class="space-y-4">
+                <section class="bg-[#fffaf0] border border-[#d8c7a6] border-l-4 border-l-[#e5a938] rounded-lg p-4 sm:p-5 shadow-sm">
+                    <h3 class="text-xl font-bold mb-2">🎯 Objetivo</h3>
+                    <p>Seja o <strong>último jogador com dados</strong>. Blefe sobre os dados na mesa e tente descobrir quando os outros jogadores estão blefando.</p>
+                </section>
+
+                <section class="bg-[#fffaf0] border border-[#d8c7a6] border-l-4 border-l-[#e5a938] rounded-lg p-4 sm:p-5 shadow-sm">
+                    <h3 class="text-xl font-bold mb-2">🎲 Preparação e rodada</h3>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li>Cada jogador começa com <strong>5 dados de seis faces</strong>.</li>
+                        <li>No início de cada rodada, todos rolam seus dados em segredo. Você só pode ver os seus próprios dados.</li>
+                        <li>O primeiro jogador anuncia um lance sobre a quantidade total de uma face entre todos os dados da mesa. Exemplo: <strong>“Aposto que há três dados com a face 4.”</strong></li>
+                    </ul>
+                </section>
+
+                <section class="bg-[#fffaf0] border border-[#d8c7a6] border-l-4 border-l-[#e5a938] rounded-lg p-4 sm:p-5 shadow-sm">
+                    <h3 class="text-xl font-bold mb-2">⬆️ Aumentar o lance</h3>
+                    <p>Na sua vez, você pode aumentar o lance. Ele precisa ter uma <strong>quantidade maior</strong> de dados ou, com a mesma quantidade, uma <strong>face de valor maior</strong>.</p>
+                    <p class="mt-2"><strong>Exemplo:</strong> depois de “três 4”, você pode apostar “quatro 4” ou “três 5”.</p>
+                </section>
+
+                <section class="bg-[#fffaf0] border border-[#d8c7a6] border-l-4 border-l-[#e5a938] rounded-lg p-4 sm:p-5 shadow-sm">
+                    <h3 class="text-xl font-bold mb-3">⚖️ Suas opções</h3>
+                    <div class="space-y-3">
+                        <div class="bg-white rounded-md p-3 border border-[#eadfc9]">
+                            <h4 class="font-bold text-lg">🤨 Duvidar</h4>
+                            <p>Desafie o lance anterior. Todos revelam os dados: se houver pelo menos a quantidade apostada daquela face, o lance era verdadeiro e <strong>quem duvidou perde um dado</strong>. Se houver menos, o lance era falso e <strong>quem apostou perde um dado</strong>.</p>
+                        </div>
+                        <div class="bg-white rounded-md p-3 border border-[#eadfc9]">
+                            <h4 class="font-bold text-lg">🎯 Cravar (aposta exata)</h4>
+                            <p>Aposte que há exatamente a quantidade indicada daquela face. Se acertar, <strong>todos os outros jogadores perdem um dado</strong>. Se errar, <strong>quem cravou perde um dado</strong>.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="bg-[#fff4d6] border border-[#e5a938] rounded-lg p-4 sm:p-5 text-center shadow-sm">
+                    <h3 class="text-xl font-bold mb-1">🏆 Fim do jogo</h3>
+                    <p>Quem perde todos os dados é eliminado. <strong>A última pessoa com dados restantes vence!</strong></p>
+                </section>
+            </div>
             <button id="back-to-lobby-from-how-to-play-btn" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mt-6 border-b-4 border-[#001a33]">Voltar</button>
         </div>
 
