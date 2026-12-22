@@ -1129,6 +1129,34 @@
             }
             return avatar;
         }
+        function createWhiteDiceIcon() {
+            const namespace = 'http://www.w3.org/2000/svg';
+            const icon = document.createElementNS(namespace, 'svg');
+            icon.setAttribute('viewBox', '0 0 24 24');
+            icon.setAttribute('class', 'h-5 w-5 shrink-0 drop-shadow-sm');
+            icon.setAttribute('aria-hidden', 'true');
+
+            const outline = document.createElementNS(namespace, 'rect');
+            outline.setAttribute('x', '2.5');
+            outline.setAttribute('y', '2.5');
+            outline.setAttribute('width', '19');
+            outline.setAttribute('height', '19');
+            outline.setAttribute('rx', '4');
+            outline.setAttribute('fill', 'none');
+            outline.setAttribute('stroke', '#fff');
+            outline.setAttribute('stroke-width', '2');
+            icon.appendChild(outline);
+
+            [[7, 7], [17, 7], [12, 12], [7, 17], [17, 17]].forEach(([x, y]) => {
+                const pip = document.createElementNS(namespace, 'circle');
+                pip.setAttribute('cx', String(x));
+                pip.setAttribute('cy', String(y));
+                pip.setAttribute('r', '1.4');
+                pip.setAttribute('fill', '#fff');
+                icon.appendChild(pip);
+            });
+            return icon;
+        }
         function renderProfileAvatarPreview(value) {
             const avatar = normalizeProfileAvatar(value);
             profileAvatarPreview.replaceChildren();
@@ -1554,11 +1582,16 @@
                 name.className = 'min-w-0 flex-1 truncate text-base font-bold';
                 name.textContent = `${participantName(playerId)}${isPlayerDisconnected(playerId) ? ' (Desconectado)' : ''}`;
                 if (isPlayerDisconnected(playerId)) name.className = 'min-w-0 flex-1 truncate text-base font-bold text-red-300';
-                item.appendChild(createAvatarElement(playerId));
-                const diceCount = document.createElement('span');
-                diceCount.className = 'shrink-0 text-base font-bold';
-                diceCount.textContent = `${player.diceCount} dado${player.diceCount === 1 ? '' : 's'}`;
-                item.append(name, diceCount);
+                const playerInfo = document.createElement('div');
+                playerInfo.className = 'min-w-0 flex-1 flex flex-col items-start gap-1';
+                const diceIcons = document.createElement('div');
+                const diceCountValue = Math.max(0, Math.floor(Number(player.diceCount) || 0));
+                diceIcons.className = 'flex flex-wrap items-center gap-1';
+                diceIcons.setAttribute('role', 'img');
+                diceIcons.setAttribute('aria-label', `${diceCountValue} dado${diceCountValue === 1 ? '' : 's'}`);
+                for (let i = 0; i < diceCountValue; i++) diceIcons.appendChild(createWhiteDiceIcon());
+                playerInfo.append(name, diceIcons);
+                item.replaceChildren(createAvatarElement(playerId, 'h-10 w-10'), playerInfo);
                 gamePlayerList.appendChild(item);
             });
 
