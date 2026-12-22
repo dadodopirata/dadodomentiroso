@@ -534,8 +534,8 @@
                         <div id="all-dice-reveal" class="flex-1 min-h-0 mb-3 p-2 sm:p-4 rounded-lg bg-[#3d2323] overflow-y-auto w-full space-y-3"></div>
                         <button id="close-round-result-btn" type="button" class="shrink-0 bg-[#e5a938] text-[#4a2c2a] font-bold py-2 sm:py-3 px-6 sm:px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#c08e2a]">Fechar</button>
                         <div id="end-game-buttons" class="hidden shrink-0 mt-3 space-y-2">
-                            <button id="final-back-to-lobby-btn" type="button" class="bg-[#003366] text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#001a33]">Sair</button>
-                            <button id="final-leave-room-btn" type="button" class="bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#660000]">Sair</button>
+                            <button id="final-back-to-lobby-btn" type="button" class="bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#660000]">Sair da sala</button>
+                            <button id="final-leave-room-btn" type="button" class="bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#660000]">Sair da sala</button>
                         </div>
                     </div>
                 </div>
@@ -3028,7 +3028,7 @@
             if (!currentRoom) return;
             isRoomExitInProgress = true;
             const roomCode = currentRoom.room_code;
-            const returnView = isBotGame ? 'bot-lobby-view' : 'lobby-view';
+            const returnView = 'initial-view';
             const isHost = currentUser?.id === currentRoom.creator_id;
             if (isHost && !isBotGame && currentRoomChannel && !gameState?.roomClosed) {
                 await handoffHost(permanent);
@@ -3160,10 +3160,10 @@
             await updateAndBroadcastGameState(exactState, true);
         });
 
-        closeRoundResultBtn.addEventListener('click', () => {
+        closeRoundResultBtn.addEventListener('click', async () => {
             const remaining = Object.values(gameState?.players || {}).filter(p => p.diceCount > 0).length;
             if (gameState?.gameWinner || gameState?.roomClosed || remaining < 2) {
-                showGameEndedWindow();
+                await leaveRoom(true);
             } else {
                 document.getElementById('round-result-overlay').classList.add('hidden');
             }
@@ -3320,10 +3320,7 @@
             await updateAndBroadcastGameState(null, false);
         });
 
-        document.getElementById('final-back-to-lobby-btn').addEventListener('click', async () => {
-            document.getElementById('round-result-overlay').classList.add('hidden');
-            await updateAndBroadcastGameState(null, false);
-        });
+        document.getElementById('final-back-to-lobby-btn').addEventListener('click', () => leaveRoom(true));
 
         playerNameForm.addEventListener('submit', e => {
             e.preventDefault();
