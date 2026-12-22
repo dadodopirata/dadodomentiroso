@@ -866,6 +866,12 @@
             return { id, email: name, user_metadata: { name } };
         }
         function participantName(id) { return presences[id]?.[0]?.name || 'Jogador'; }
+        function isPlayerDisconnected(id) {
+            return Boolean(
+                roomDisconnectedPlayers[id] ||
+                gameState?.disconnectedPlayers?.[id]
+            );
+        }
         function escapeHtml(value) {
             return String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
         }
@@ -1241,7 +1247,8 @@
                 item.className = `flex items-center justify-between gap-2 px-2 py-1.5 rounded border ${isCurrent ? 'bg-[#e5a938] text-[#4a2c2a] border-[#f3e9d2]' : 'bg-[#3d2323] border-[#8d6866]'}`;
                 const name = document.createElement('span');
                 name.className = 'truncate text-sm font-bold';
-                name.textContent = participantName(playerId);
+                name.textContent = `${participantName(playerId)}${isPlayerDisconnected(playerId) ? ' (Desconectado)' : ''}`;
+                if (isPlayerDisconnected(playerId)) name.className = 'truncate text-sm font-bold text-red-300';
                 const diceCount = document.createElement('span');
                 diceCount.className = 'shrink-0 text-sm font-bold';
                 diceCount.textContent = `${player.diceCount} dado${player.diceCount === 1 ? '' : 's'}`;
@@ -1493,14 +1500,21 @@
         function handlePresenceSync(newState) {
             presences = newState;
             participantsList.innerHTML = '';
-            const ids = Object.keys(newState);
+            const ids = [...new Set([
+                ...Object.keys(roomRoster),
+                ...Object.keys(newState)
+            ])];
             if (!ids.length) {
                 participantsList.innerHTML = '<li class="text-gray-500">Ninguém aqui ainda...</li>';
             } else {
                 ids.forEach(id => {
-                    const name = newState[id]?.[0]?.name || 'Usuário';
+                    const name = newState[id]?.[0]?.name ||
+                        roomDisconnectedPlayers[id]?.playerName ||
+                        roomRoster[id] ||
+                        'Usuário';
                     const li = document.createElement('li');
-                    li.textContent = `${name}${id === currentUser?.id ? ' (Você)' : ''}`;
+                    li.textContent = `${name}${id === currentUser?.id ? ' (Você)' : ''}${isPlayerDisconnected(id) ? ' (Desconectado)' : ''}`;
+                    if (isPlayerDisconnected(id)) li.className = 'text-red-300';
                     participantsList.appendChild(li);
                 });
             }
@@ -1660,6 +1674,7 @@
                 if (statePatch.roomRoster) roomRoster = statePatch.roomRoster;
                 if (statePatch.roomDisconnectedPlayers) roomDisconnectedPlayers = statePatch.roomDisconnectedPlayers;
                 if (statePatch.roomRemovedPlayerIds) roomRemovedPlayerIds = statePatch.roomRemovedPlayerIds;
+                handlePresenceSync(presences);
                 renderRoomLobbyHistory();
                 saveActiveRoomSession();
                 return;
@@ -1674,6 +1689,7 @@
             if (statePatch.roomRoster) roomRoster = statePatch.roomRoster;
             if (statePatch.roomDisconnectedPlayers) roomDisconnectedPlayers = statePatch.roomDisconnectedPlayers;
             if (statePatch.roomRemovedPlayerIds) roomRemovedPlayerIds = statePatch.roomRemovedPlayerIds;
+            handlePresenceSync(presences);
             renderGameUI();
             saveActiveRoomSession();
         }
@@ -2648,9 +2664,13 @@
             modalRoomCode.textContent = currentRoom?.room_code || '';
             modalHostName.textContent = presences[currentRoom?.creator_id]?.[0]?.name || 'Anfitrião';
             modalParticipantsList.innerHTML = '';
-            Object.keys(presences).forEach(id => {
+            const participantIds = [...new Set([
+                ...Object.keys(roomRoster),
+                ...Object.keys(presences)
+            ])];
+            participantIds.forEach(id => {
                 const li = document.createElement('li');
-                li.textContent = presences[id]?.[0]?.name || 'Jogador';
+                li.textContent = `${presences[id]?.[0]?.name || roomDisconnectedPlayers[id]?.playerName || roomRoster[id] || 'Jogador'}${isPlayerDisconnected(id) ? ' (Desconectado)' : ''}`;
                 modalParticipantsList.appendChild(li);
             });
             const currentPlayerState = gameState?.players?.[currentUser?.id];
