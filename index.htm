@@ -3027,8 +3027,8 @@
         }
 
         async function leaveRoom(permanent = true) {
+            if (!currentRoom || !window.confirm('Tem certeza de que deseja sair da sala?')) return;
             playSound('leave-room-sound');
-            if (!currentRoom) return;
             isRoomExitInProgress = true;
             const roomCode = currentRoom.room_code;
             const returnView = 'initial-view';
@@ -3059,8 +3059,8 @@
             showView(returnView);
         }
 
-        leaveRoomBtn.addEventListener('click', leaveRoom);
-        backToLobbyBtn.addEventListener('click', leaveRoom);
+        leaveRoomBtn.addEventListener('click', () => leaveRoom(true));
+        backToLobbyBtn.addEventListener('click', () => leaveRoom(true));
         const finalLeaveRoomBtn = document.getElementById('final-leave-room-btn');
         finalLeaveRoomBtn.addEventListener('click', () => leaveRoom(true));
         document.getElementById('room-closed-leave-btn').addEventListener('click', () => leaveRoom(true));
