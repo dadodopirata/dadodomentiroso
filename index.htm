@@ -941,6 +941,7 @@
             playSound('transition-sound');
             SoundEngine.updateBGMusic();
             if (viewId !== 'how-to-play-view') lastMainView = viewId;
+            logoContainer.classList.toggle('hidden', viewId !== 'initial-view' && viewId !== 'auth-view');
             ['initial-view', 'preferences-view', 'auth-view', 'lobby-view', 'bot-lobby-view', 'room-view', 'how-to-play-view'].forEach(id => {
                 document.getElementById(id).classList.add('hidden');
             });
