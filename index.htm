@@ -323,29 +323,29 @@
         <!-- Contra o computador -->
         <div id="bot-lobby-view" class="app-view hidden text-[#4a2c2a] max-w-md mx-auto">
             <h2 class="text-2xl font-bold text-center mb-2 font-title">Contra o Computador</h2>
-            <p class="text-center mb-6">Escolha quantos bots enfrentar.</p>
-            <label for="bot-count-select" class="block text-sm font-bold mb-2">Número de bots</label>
+            <p class="text-center mb-6">Escolha quantos computadores enfrentar.</p>
+            <label for="bot-count-select" class="block text-sm font-bold mb-2">Número de computadores</label>
             <select id="bot-count-select" class="w-full px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-lg font-bold focus:outline-none focus:ring-2 focus:ring-[#e5a938]">
-                <option value="1">1 Bot</option>
-                <option value="2">2 Bots</option>
-                <option value="3" selected>3 Bots</option>
-                <option value="4">4 Bots</option>
-                <option value="5">5 Bots</option>
-                <option value="6">6 Bots</option>
-                <option value="7">7 Bots</option>
-                <option value="8">8 Bots</option>
-                <option value="9">9 Bots</option>
-                <option value="10">10 Bots</option>
-                <option value="11">11 Bots</option>
-                <option value="12">12 Bots</option>
-                <option value="13">13 Bots</option>
-                <option value="14">14 Bots</option>
-                <option value="15">15 Bots</option>
-                <option value="16">16 Bots</option>
-                <option value="17">17 Bots</option>
-                <option value="18">18 Bots</option>
-                <option value="19">19 Bots</option>
-                <option value="20">20 Bots</option>
+                <option value="1">1 Computador</option>
+                <option value="2">2 Computadores</option>
+                <option value="3" selected>3 Computadores</option>
+                <option value="4">4 Computadores</option>
+                <option value="5">5 Computadores</option>
+                <option value="6">6 Computadores</option>
+                <option value="7">7 Computadores</option>
+                <option value="8">8 Computadores</option>
+                <option value="9">9 Computadores</option>
+                <option value="10">10 Computadores</option>
+                <option value="11">11 Computadores</option>
+                <option value="12">12 Computadores</option>
+                <option value="13">13 Computadores</option>
+                <option value="14">14 Computadores</option>
+                <option value="15">15 Computadores</option>
+                <option value="16">16 Computadores</option>
+                <option value="17">17 Computadores</option>
+                <option value="18">18 Computadores</option>
+                <option value="19">19 Computadores</option>
+                <option value="20">20 Computadores</option>
             </select>
             <button id="start-bot-game-btn" type="button" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-green-900 mt-4">
                 Iniciar Jogo
@@ -2677,10 +2677,13 @@
                 await leaveRoomRealtime();
                 isBotGame = true;
                 botIds = Array.from({ length: botCount }, (_, i) => `bot-${i + 1}`);
-                currentRoom = { room_code: 'SOLO-BOT', creator_id: currentUser.id };
-                roomCodeDisplay.textContent = 'SOLO-BOT';
+                currentRoom = { room_code: 'SOLO-COMPUTADOR', creator_id: currentUser.id };
+                roomCodeDisplay.textContent = 'SOLO-COMPUTADOR';
                 presences = { [currentUser.id]: currentPlayerPresence() };
-                botIds.forEach((id, i) => { presences[id] = [{ name: `Bot ${i + 1}` }]; });
+                botIds.forEach((id, i) => {
+                    const computerName = botCount === 1 ? 'Computador' : `Computador ${i + 1}`;
+                    presences[id] = [{ name: computerName }];
+                });
 
                 const playerIds = [currentUser.id, ...botIds];
                 const newGameState = createInitialGameState(playerIds, currentUser.id);
