@@ -292,17 +292,17 @@
         <!-- Identificação -->
         <div id="auth-view" class="app-view hidden text-[#4a2c2a] max-w-md mx-auto">
             <h2 class="text-2xl font-bold text-center mb-4 font-title">Digite seu nome</h2>
-            <div class="mb-5 flex items-center justify-center gap-4">
-                <div id="auth-profile-avatar-preview" class="h-20 w-20 shrink-0 overflow-hidden rounded-full bg-[#4a2c2a] text-[#e5a938] flex items-center justify-center text-2xl font-bold"></div>
-                <div>
-                    <input id="auth-profile-image-input" type="file" accept="image/*" class="sr-only">
-                    <label for="auth-profile-image-input" class="inline-block cursor-pointer rounded-lg bg-[#003366] px-4 py-2 font-bold text-white">Escolher foto</label>
-                    <p id="auth-profile-photo-status" class="mt-2 text-xs" role="status" aria-live="polite">Foto de perfil opcional.</p>
-                </div>
-            </div>
             <form id="player-name-form">
                 <label for="player-name-input" class="block text-sm font-bold mb-2">Nome do personagem</label>
                 <input type="text" id="player-name-input" required maxlength="15" class="w-full px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Como os outros verão você">
+                <div class="mt-4 mb-5 flex items-center justify-center gap-4">
+                    <div id="auth-profile-avatar-preview" class="h-20 w-20 shrink-0 overflow-hidden rounded-full bg-[#4a2c2a] text-[#e5a938] flex items-center justify-center text-2xl font-bold"></div>
+                    <div>
+                        <input id="auth-profile-image-input" type="file" accept="image/*" class="sr-only">
+                        <label for="auth-profile-image-input" class="inline-block cursor-pointer rounded-lg bg-[#003366] px-4 py-2 font-bold text-white">Escolher foto</label>
+                        <p id="auth-profile-photo-status" class="mt-2 text-xs" role="status" aria-live="polite">Foto de perfil opcional.</p>
+                    </div>
+                </div>
                 <button type="submit" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33] mt-4">Continuar</button>
             </form>
         </div>
