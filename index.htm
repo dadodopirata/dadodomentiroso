@@ -1523,6 +1523,47 @@
             }, 900);
         }
 
+        function renderGamePlayerList(players, currentPlayer) {
+            gamePlayerList.replaceChildren();
+            const orderedPlayerIds = Array.isArray(gameState.turnOrder)
+                ? gameState.turnOrder
+                : Object.keys(players);
+            const losers = gameState.roundInfo?.phase === 'reveal' && Array.isArray(gameState.roundInfo.losers)
+                ? gameState.roundInfo.losers
+                : [];
+
+            orderedPlayerIds.forEach(playerId => {
+                const player = players[playerId];
+                if (!player) return;
+                const isCurrent = playerId === currentPlayer;
+                const isLoser = losers.includes(playerId);
+                const disconnected = isPlayerDisconnected(playerId);
+                const item = document.createElement('div');
+                const stateClass = isLoser
+                    ? 'bg-red-800/50 border border-red-600'
+                    : isCurrent
+                        ? 'bg-[#e5a938] text-[#4a2c2a]'
+                        : 'bg-gray-600';
+                item.className = `w-full flex items-center gap-3 p-3 rounded-lg text-left ${stateClass}`;
+
+                const playerInfo = document.createElement('div');
+                playerInfo.className = 'min-w-0 flex-1 flex flex-col items-start gap-1';
+                const name = document.createElement('span');
+                const nameColor = isLoser ? 'text-white' : isCurrent ? 'text-[#4a2c2a]' : disconnected ? 'text-red-300' : 'text-white';
+                name.className = `min-w-0 flex-1 truncate font-bold ${nameColor}`;
+                name.textContent = `${participantName(playerId)}${disconnected ? ' (Desconectado)' : ''}`;
+                const diceIcons = document.createElement('div');
+                const diceCountValue = Math.max(0, Math.floor(Number(player.diceCount) || 0));
+                diceIcons.className = 'flex flex-wrap items-center gap-1';
+                diceIcons.setAttribute('role', 'img');
+                diceIcons.setAttribute('aria-label', `${diceCountValue} dado${diceCountValue === 1 ? '' : 's'}`);
+                for (let i = 0; i < diceCountValue; i++) diceIcons.appendChild(createWhiteDiceIcon());
+                playerInfo.append(name, diceIcons);
+                item.append(createAvatarElement(playerId, 'h-10 w-10'), playerInfo);
+                gamePlayerList.appendChild(item);
+            });
+        }
+
         function renderGameUI() {
             if (gameState?.roundInfo?.phase !== 'reveal' && !gameState?.roomClosed) {
                 document.getElementById('game-over-overlay').classList.add('hidden');
@@ -1543,6 +1584,7 @@
             const currentPhase = roundInfo?.phase;
             bottomPanel.classList.toggle('hidden', isSpectator);
             historyContainer.classList.toggle('has-bottom-panel', !isSpectator);
+            renderGamePlayerList(players, currentPlayer);
 
             if (currentPhase === 'challenged' || currentPhase === 'exact_bid') {
                 const actionTakerName = presences[roundInfo.actionTaker]?.[0]?.name || 'Jogador';
@@ -1660,33 +1702,6 @@
 
             historyMessages.appendChild(currentMove);
             renderNotifications();
-
-            gamePlayerList.replaceChildren();
-            const orderedPlayerIds = Array.isArray(gameState.turnOrder)
-                ? gameState.turnOrder
-                : Object.keys(players);
-            orderedPlayerIds.forEach(playerId => {
-                const player = players[playerId];
-                if (!player) return;
-                const isCurrent = playerId === currentPlayer;
-                const item = document.createElement('div');
-                item.className = `flex items-center justify-between gap-2 px-2 py-1.5 rounded border ${isCurrent ? 'bg-[#e5a938] text-[#4a2c2a] border-[#f3e9d2]' : 'bg-gray-600 border-[#8d6866]'}`;
-                const name = document.createElement('span');
-                name.className = 'min-w-0 flex-1 truncate text-base font-bold';
-                name.textContent = `${participantName(playerId)}${isPlayerDisconnected(playerId) ? ' (Desconectado)' : ''}`;
-                if (isPlayerDisconnected(playerId)) name.className = 'min-w-0 flex-1 truncate text-base font-bold text-red-300';
-                const playerInfo = document.createElement('div');
-                playerInfo.className = 'min-w-0 flex-1 flex flex-col items-start gap-1';
-                const diceIcons = document.createElement('div');
-                const diceCountValue = Math.max(0, Math.floor(Number(player.diceCount) || 0));
-                diceIcons.className = 'flex flex-wrap items-center gap-1';
-                diceIcons.setAttribute('role', 'img');
-                diceIcons.setAttribute('aria-label', `${diceCountValue} dado${diceCountValue === 1 ? '' : 's'}`);
-                for (let i = 0; i < diceCountValue; i++) diceIcons.appendChild(createWhiteDiceIcon());
-                playerInfo.append(name, diceIcons);
-                item.replaceChildren(createAvatarElement(playerId, 'h-10 w-10'), playerInfo);
-                gamePlayerList.appendChild(item);
-            });
 
             myDiceDisplay.innerHTML = '';
             if (myPlayerState && !isSpectator) {
