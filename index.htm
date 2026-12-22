@@ -240,6 +240,18 @@
         <!-- Preferências -->
         <div id="preferences-view" class="app-view hidden text-[#4a2c2a] max-w-md mx-auto">
             <h2 class="text-2xl font-bold text-center mb-6 font-title">Preferências</h2>
+            <section class="p-4 rounded-lg bg-[#e6dac0]">
+                <h3 class="font-bold text-lg mb-3">Foto do perfil</h3>
+                <div class="flex items-center gap-4">
+                    <div id="profile-avatar-preview" class="h-16 w-16 shrink-0 overflow-hidden rounded-full bg-[#4a2c2a] text-[#e5a938] flex items-center justify-center text-2xl font-bold"></div>
+                    <div class="min-w-0">
+                        <input id="profile-image-input" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only">
+                        <label for="profile-image-input" class="inline-block cursor-pointer rounded-lg bg-[#003366] px-4 py-2 font-bold text-white">Escolher foto</label>
+                        <button id="remove-profile-avatar-btn" type="button" class="ml-2 text-sm font-bold underline">Remover</button>
+                        <p id="profile-photo-status" class="mt-2 text-xs" role="status" aria-live="polite">A foto fica salva neste aparelho e é compartilhada com os jogadores da sua sala.</p>
+                    </div>
+                </div>
+            </section>
             <section class="p-4 rounded-lg bg-[#e6dac0] space-y-3">
                 <h3 class="font-bold text-lg">Música</h3>
                 <div class="flex justify-between items-center gap-3">
@@ -779,6 +791,10 @@
         const playerNameInput = document.getElementById('player-name-input');
         const preferencesNameForm = document.getElementById('preferences-name-form');
         const preferencesNameInput = document.getElementById('preferences-name-input');
+        const profileImageInput = document.getElementById('profile-image-input');
+        const profileAvatarPreview = document.getElementById('profile-avatar-preview');
+        const profilePhotoStatus = document.getElementById('profile-photo-status');
+        const removeProfileAvatarBtn = document.getElementById('remove-profile-avatar-btn');
         const musicVolumeInput = document.getElementById('music-volume');
         const musicVolumeValue = document.getElementById('music-volume-value');
         const musicMutedToggle = document.getElementById('music-muted-toggle');
@@ -1063,15 +1079,116 @@
             }
         }
 
+        const MAX_PROFILE_AVATAR_DATA_URL_LENGTH = 4096;
+
+        function normalizeProfileAvatar(value) {
+            return typeof value === 'string' &&
+                value.length <= MAX_PROFILE_AVATAR_DATA_URL_LENGTH &&
+                /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
+                ? value
+                : null;
+        }
+
         function createPlayer(name) {
             let id = localStorage.getItem('player-id');
             if (!id) {
                 id = crypto.randomUUID();
                 localStorage.setItem('player-id', id);
             }
-            return { id, email: name, user_metadata: { name } };
+            const avatar = normalizeProfileAvatar(localStorage.getItem('player-avatar'));
+            return { id, email: name, user_metadata: { name, ...(avatar ? { avatar } : {}) } };
         }
         function participantName(id) { return presences[id]?.[0]?.name || 'Jogador'; }
+        function currentPlayerPresence() {
+            const presence = { name: currentUser.user_metadata.name };
+            const avatar = normalizeProfileAvatar(currentUser.user_metadata.avatar);
+            if (avatar) presence.avatar = avatar;
+            return [presence];
+        }
+        function playerAvatar(id) {
+            return normalizeProfileAvatar(presences[id]?.[0]?.avatar);
+        }
+        function createAvatarElement(playerId, sizeClass = 'h-8 w-8', displayName = participantName(playerId)) {
+            const avatar = document.createElement('span');
+            avatar.className = `${sizeClass} shrink-0 overflow-hidden rounded-full bg-[#e5a938] text-[#4a2c2a] flex items-center justify-center font-bold`;
+            const imageUrl = playerAvatar(playerId);
+            if (imageUrl) {
+                const image = document.createElement('img');
+                image.src = imageUrl;
+                image.alt = '';
+                image.className = 'h-full w-full object-cover';
+                avatar.appendChild(image);
+            } else {
+                avatar.textContent = (displayName.trim().charAt(0) || '?').toUpperCase();
+                avatar.setAttribute('aria-hidden', 'true');
+            }
+            return avatar;
+        }
+        function renderProfileAvatarPreview(value) {
+            const avatar = normalizeProfileAvatar(value);
+            profileAvatarPreview.replaceChildren();
+            if (avatar) {
+                const image = document.createElement('img');
+                image.src = avatar;
+                image.alt = 'Prévia da foto do perfil';
+                image.className = 'h-full w-full object-cover';
+                profileAvatarPreview.appendChild(image);
+            } else {
+                const name = currentUser?.user_metadata.name || localStorage.getItem('player-name') || '';
+                profileAvatarPreview.textContent = (name.trim().charAt(0) || '?').toUpperCase();
+            }
+        }
+        async function encodeProfileAvatar(file) {
+            if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+                throw new Error('Escolha uma imagem JPEG, PNG ou WebP.');
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                throw new Error('A imagem deve ter no máximo 5 MB.');
+            }
+
+            const objectUrl = URL.createObjectURL(file);
+            try {
+                const image = await new Promise((resolve, reject) => {
+                    const loadedImage = new Image();
+                    loadedImage.onload = () => resolve(loadedImage);
+                    loadedImage.onerror = () => reject(new Error('Não foi possível abrir essa imagem.'));
+                    loadedImage.src = objectUrl;
+                });
+                if (!image.naturalWidth || !image.naturalHeight ||
+                    image.naturalWidth * image.naturalHeight > 20000000) {
+                    throw new Error('A imagem tem dimensões grandes demais.');
+                }
+
+                for (const size of [96, 72, 48]) {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = size;
+                    canvas.height = size;
+                    const context = canvas.getContext('2d');
+                    if (!context) throw new Error('Não foi possível processar a imagem.');
+                    const scale = Math.max(size / image.naturalWidth, size / image.naturalHeight);
+                    const cropWidth = size / scale;
+                    const cropHeight = size / scale;
+                    context.drawImage(
+                        image,
+                        (image.naturalWidth - cropWidth) / 2,
+                        (image.naturalHeight - cropHeight) / 2,
+                        cropWidth,
+                        cropHeight,
+                        0,
+                        0,
+                        size,
+                        size
+                    );
+                    for (const quality of [0.72, 0.56, 0.4]) {
+                        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        if (dataUrl.length <= MAX_PROFILE_AVATAR_DATA_URL_LENGTH) return dataUrl;
+                    }
+                }
+                throw new Error('Não foi possível reduzir a imagem. Escolha outra foto.');
+            } finally {
+                URL.revokeObjectURL(objectUrl);
+            }
+        }
         function isPlayerDisconnected(id) {
             return Boolean(
                 roomDisconnectedPlayers[id] ||
@@ -1439,9 +1556,10 @@
                 const item = document.createElement('div');
                 item.className = `flex items-center justify-between gap-2 px-2 py-1.5 rounded border ${isCurrent ? 'bg-[#e5a938] text-[#4a2c2a] border-[#f3e9d2]' : 'bg-[#3d2323] border-[#8d6866]'}`;
                 const name = document.createElement('span');
-                name.className = 'truncate text-sm font-bold';
+                name.className = 'min-w-0 flex-1 truncate text-sm font-bold';
                 name.textContent = `${participantName(playerId)}${isPlayerDisconnected(playerId) ? ' (Desconectado)' : ''}`;
-                if (isPlayerDisconnected(playerId)) name.className = 'truncate text-sm font-bold text-red-300';
+                if (isPlayerDisconnected(playerId)) name.className = 'min-w-0 flex-1 truncate text-sm font-bold text-red-300';
+                item.appendChild(createAvatarElement(playerId));
                 const diceCount = document.createElement('span');
                 diceCount.className = 'shrink-0 text-sm font-bold';
                 diceCount.textContent = `${player.diceCount} dado${player.diceCount === 1 ? '' : 's'}`;
@@ -1709,8 +1827,20 @@
                         roomRoster[id] ||
                         'Usuário';
                     const li = document.createElement('li');
-                    li.textContent = `${name}${id === currentUser?.id ? ' (Você)' : ''}${isPlayerDisconnected(id) ? ' (Desconectado)' : ''}`;
-                    if (isPlayerDisconnected(id)) li.className = 'text-red-300';
+                    li.className = 'flex items-center gap-2';
+                    if (newState[id]?.[0]?.avatar) li.appendChild(createAvatarElement(id, 'h-7 w-7'));
+                    else {
+                        const avatar = document.createElement('span');
+                        avatar.className = 'h-7 w-7 shrink-0 rounded-full bg-[#e5a938] text-[#4a2c2a] flex items-center justify-center font-bold';
+                        avatar.textContent = (name.trim().charAt(0) || '?').toUpperCase();
+                        avatar.setAttribute('aria-hidden', 'true');
+                        li.appendChild(avatar);
+                    }
+                    const nameLabel = document.createElement('span');
+                    nameLabel.className = 'min-w-0 truncate';
+                    nameLabel.textContent = `${name}${id === currentUser?.id ? ' (Você)' : ''}${isPlayerDisconnected(id) ? ' (Desconectado)' : ''}`;
+                    if (isPlayerDisconnected(id)) li.classList.add('text-red-300');
+                    li.appendChild(nameLabel);
                     participantsList.appendChild(li);
                 });
             }
@@ -2003,7 +2133,7 @@
                 const savedGameState = session.gameState || null;
                 gameState = savedGameState;
                 gameStarted = Boolean(session.gameStarted);
-                presences = { [currentUser.id]: [{ name: currentUser.user_metadata.name }] };
+                presences = { [currentUser.id]: currentPlayerPresence() };
                 if (gameState) {
                     let disconnectedPlayers = { ...(gameState.disconnectedPlayers || {}) };
                     for (const id of gameState.turnOrder) {
@@ -2182,7 +2312,7 @@
             await new Promise(resolve => setTimeout(resolve, currentUser.id === payload.nextHostId ? 1200 : 2200));
 
             if (currentUser.id === payload.nextHostId) {
-                presences = { [currentUser.id]: [{ name: currentUser.user_metadata.name }] };
+                presences = { [currentUser.id]: currentPlayerPresence() };
             }
             await connectToRoomChannel(roomCode, 8);
             roomMigrationInProgress = false;
@@ -2255,7 +2385,7 @@
                     { id: crypto.randomUUID(), action: 'host_changed', playerId: currentUser.id, playerName: currentUser.user_metadata.name, createdAt: Date.now() }
                 ];
                 currentRoom.creator_id = currentUser.id;
-                presences = { [currentUser.id]: [{ name: currentUser.user_metadata.name }] };
+                presences = { [currentUser.id]: currentPlayerPresence() };
                 await leaveRoomRealtime();
                 try {
                     await connectToRoomChannel(roomCode, 8);
@@ -2298,7 +2428,7 @@
             nextState = closeRoomForInsufficientPlayers(nextState);
             gameState = nextState;
             gameStarted = !nextState.roomClosed;
-            presences = { [currentUser.id]: [{ name: currentUser.user_metadata.name }] };
+            presences = { [currentUser.id]: currentPlayerPresence() };
             await leaveRoomRealtime();
             try {
                 await connectToRoomChannel(roomCode, 8);
@@ -2349,7 +2479,7 @@
                         peer = isHost ? new Peer(hostPeerId) : new Peer();
                         peer.on('open', () => {
                             if (isHost) {
-                                presences = { [currentUser.id]: [{ name: currentUser.user_metadata.name }] };
+                                presences = { [currentUser.id]: currentPlayerPresence() };
                                 channelSubscribedAt = Date.now();
                                 connected = true;
                                 cb('SUBSCRIBED');
@@ -2360,7 +2490,11 @@
                             hostConnection = peer.connect(hostPeerId, { reliable: true });
                             hostConnection.on('open', () => {
                                 connected = true; cb('SUBSCRIBED');
-                                hostConnection.send({ event: 'join', payload: { id: currentUser.id, name: currentUser.user_metadata.name } });
+                                const presence = currentPlayerPresence()[0];
+                                hostConnection.send({
+                                    event: 'join',
+                                    payload: { id: currentUser.id, ...presence }
+                                });
                                 clearTimeout(t); resolve();
                             });
                             hostConnection.on('data', msg => {
@@ -2428,6 +2562,7 @@
                                     if (msg.event === 'join') {
                                         const playerId = msg.payload?.id;
                                         const playerName = msg.payload?.name;
+                                        const avatar = normalizeProfileAvatar(msg.payload?.avatar);
                                         const registeredPlayerIds = Array.isArray(gameState?.registeredPlayerIds)
                                             ? gameState.registeredPlayerIds
                                             : [...new Set([...(gameState?.turnOrder || []), ...Object.keys(gameState?.players || {})])];
@@ -2461,7 +2596,7 @@
                                         connectedPlayerId = playerId;
                                         hostConnections.set(playerId, conn);
                                         if (previousConnection && previousConnection !== conn) previousConnection.close();
-                                        presences[playerId] = [{ name: playerName }];
+                                        presences[playerId] = [{ name: playerName, ...(avatar ? { avatar } : {}) }];
                                         roomRoster = { ...roomRoster, [playerId]: playerName };
                                         if (gameState?.disconnectedPlayers?.[playerId]) clearDisconnectGracePeriod(playerId);
                                         else if (roomDisconnectedPlayers[playerId]) clearRoomMemberGracePeriod(playerId, playerName);
@@ -2549,7 +2684,7 @@
                 botIds = Array.from({ length: botCount }, (_, i) => `bot-${i + 1}`);
                 currentRoom = { room_code: 'SOLO-BOT', creator_id: currentUser.id };
                 roomCodeDisplay.textContent = 'SOLO-BOT';
-                presences = { [currentUser.id]: [{ name: currentUser.user_metadata.name }] };
+                presences = { [currentUser.id]: currentPlayerPresence() };
                 botIds.forEach((id, i) => { presences[id] = [{ name: `Bot ${i + 1}` }]; });
 
                 const playerIds = [currentUser.id, ...botIds];
@@ -2872,7 +3007,12 @@
             ])];
             participantIds.forEach(id => {
                 const li = document.createElement('li');
-                li.textContent = `${presences[id]?.[0]?.name || roomDisconnectedPlayers[id]?.playerName || roomRoster[id] || 'Jogador'}${isPlayerDisconnected(id) ? ' (Desconectado)' : ''}`;
+                li.className = 'flex items-center gap-2';
+                const playerName = presences[id]?.[0]?.name || roomDisconnectedPlayers[id]?.playerName || roomRoster[id] || 'Jogador';
+                li.appendChild(createAvatarElement(id, 'h-7 w-7', playerName));
+                const name = document.createElement('span');
+                name.textContent = `${playerName}${isPlayerDisconnected(id) ? ' (Desconectado)' : ''}`;
+                li.appendChild(name);
                 modalParticipantsList.appendChild(li);
             });
             const currentPlayerState = gameState?.players?.[currentUser?.id];
@@ -2885,6 +3025,7 @@
 
         preferencesBtn.addEventListener('click', () => {
             preferencesNameInput.value = currentUser?.user_metadata.name || localStorage.getItem('player-name') || '';
+            renderProfileAvatarPreview(currentUser?.user_metadata.avatar || localStorage.getItem('player-avatar'));
             musicVolumeInput.value = String(Math.round(SoundEngine.musicVolume * 100));
             musicVolumeValue.textContent = `${musicVolumeInput.value}%`;
             musicMutedToggle.checked = SoundEngine.isMusicMuted;
@@ -2892,6 +3033,31 @@
             effectsVolumeValue.textContent = `${effectsVolumeInput.value}%`;
             effectsMutedToggle.checked = SoundEngine.areEffectsMuted;
             showView('preferences-view');
+        });
+        profileImageInput.addEventListener('change', async () => {
+            const file = profileImageInput.files?.[0];
+            if (!file) return;
+            profilePhotoStatus.textContent = 'Preparando foto...';
+            try {
+                const avatar = await encodeProfileAvatar(file);
+                localStorage.setItem('player-avatar', avatar);
+                if (currentUser) currentUser.user_metadata.avatar = avatar;
+                renderProfileAvatarPreview(avatar);
+                profilePhotoStatus.textContent = 'Foto salva neste aparelho e compartilhada ao entrar em uma sala.';
+            } catch (error) {
+                console.error('Não foi possível salvar a foto do perfil.', error);
+                const message = error instanceof Error ? error.message : 'Não foi possível salvar a foto.';
+                profilePhotoStatus.textContent = message;
+                showToast(message);
+            } finally {
+                profileImageInput.value = '';
+            }
+        });
+        removeProfileAvatarBtn.addEventListener('click', () => {
+            localStorage.removeItem('player-avatar');
+            if (currentUser?.user_metadata) delete currentUser.user_metadata.avatar;
+            renderProfileAvatarPreview(null);
+            profilePhotoStatus.textContent = 'Foto removida. Os outros jogadores verão seu avatar padrão.';
         });
         musicVolumeInput.addEventListener('input', () => {
             SoundEngine.setMusicVolume(musicVolumeInput.value);
@@ -2912,6 +3078,7 @@
             }
             localStorage.setItem('player-name', name);
             currentUser = createPlayer(name);
+            renderProfileAvatarPreview(currentUser.user_metadata.avatar);
             playerNameInput.value = name;
             welcomeMessage.textContent = `Bem-vindo, ${name}`;
             showToast('Nome alterado.');
