@@ -292,6 +292,14 @@
         <!-- Identificação -->
         <div id="auth-view" class="app-view hidden text-[#4a2c2a] max-w-md mx-auto">
             <h2 class="text-2xl font-bold text-center mb-4 font-title">Digite seu nome</h2>
+            <div class="mb-5 flex items-center justify-center gap-4">
+                <div id="auth-profile-avatar-preview" class="h-20 w-20 shrink-0 overflow-hidden rounded-full bg-[#4a2c2a] text-[#e5a938] flex items-center justify-center text-2xl font-bold"></div>
+                <div>
+                    <input id="auth-profile-image-input" type="file" accept="image/*" class="sr-only">
+                    <label for="auth-profile-image-input" class="inline-block cursor-pointer rounded-lg bg-[#003366] px-4 py-2 font-bold text-white">Escolher foto</label>
+                    <p id="auth-profile-photo-status" class="mt-2 text-xs" role="status" aria-live="polite">Foto de perfil opcional.</p>
+                </div>
+            </div>
             <form id="player-name-form">
                 <label for="player-name-input" class="block text-sm font-bold mb-2">Nome do personagem</label>
                 <input type="text" id="player-name-input" required maxlength="15" class="w-full px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Como os outros verão você">
@@ -796,6 +804,9 @@
         const roomView = document.getElementById('room-view');
         const playerNameForm = document.getElementById('player-name-form');
         const playerNameInput = document.getElementById('player-name-input');
+        const authProfileImageInput = document.getElementById('auth-profile-image-input');
+        const authProfileAvatarPreview = document.getElementById('auth-profile-avatar-preview');
+        const authProfilePhotoStatus = document.getElementById('auth-profile-photo-status');
         const preferencesNameForm = document.getElementById('preferences-name-form');
         const preferencesNameInput = document.getElementById('preferences-name-input');
         const profileImageInput = document.getElementById('profile-image-input');
@@ -1206,18 +1217,18 @@
             icon.appendChild(outline);
             return icon;
         }
-        function renderProfileAvatarPreview(value) {
+        function renderProfileAvatarPreview(value, previewElement = profileAvatarPreview, fallbackName = null) {
             const avatar = normalizeProfileAvatar(value);
-            profileAvatarPreview.replaceChildren();
+            previewElement.replaceChildren();
             if (avatar) {
                 const image = document.createElement('img');
                 image.src = avatar;
                 image.alt = 'Prévia da foto do perfil';
                 image.className = 'h-full w-full object-cover';
-                profileAvatarPreview.appendChild(image);
+                previewElement.appendChild(image);
             } else {
-                const name = currentUser?.user_metadata.name || localStorage.getItem('player-name') || '';
-                profileAvatarPreview.textContent = (name.trim().charAt(0) || '?').toUpperCase();
+                const name = fallbackName ?? currentUser?.user_metadata.name ?? localStorage.getItem('player-name') ?? '';
+                previewElement.textContent = (name.trim().charAt(0) || '?').toUpperCase();
             }
         }
         async function encodeProfileAvatar(file) {
@@ -1259,6 +1270,26 @@
                 throw new Error('Não foi possível reduzir essa imagem para o tamanho permitido.');
             } finally {
                 URL.revokeObjectURL(objectUrl);
+            }
+        }
+        async function saveProfileAvatarFromInput(input, statusElement) {
+            const file = input.files?.[0];
+            if (!file) return;
+            statusElement.textContent = 'Preparando foto...';
+            try {
+                const avatar = await encodeProfileAvatar(file);
+                localStorage.setItem('player-avatar', avatar);
+                if (currentUser) currentUser.user_metadata.avatar = avatar;
+                renderProfileAvatarPreview(avatar);
+                renderProfileAvatarPreview(avatar, authProfileAvatarPreview, playerNameInput.value);
+                const status = 'Foto salva neste aparelho e compartilhada ao entrar em uma sala.';
+                profilePhotoStatus.textContent = status;
+                authProfilePhotoStatus.textContent = status;
+            } catch (error) {
+                console.error('Não foi possível salvar a foto do perfil.', error);
+                const message = error instanceof Error ? error.message : 'Não foi possível salvar a foto.';
+                statusElement.textContent = message;
+                showToast(message);
             }
         }
         function isPlayerDisconnected(id) {
@@ -3121,6 +3152,11 @@
         preferencesBtn.addEventListener('click', () => {
             preferencesNameInput.value = currentUser?.user_metadata.name || localStorage.getItem('player-name') || '';
             renderProfileAvatarPreview(currentUser?.user_metadata.avatar || localStorage.getItem('player-avatar'));
+            renderProfileAvatarPreview(
+                currentUser?.user_metadata.avatar || localStorage.getItem('player-avatar'),
+                authProfileAvatarPreview,
+                playerNameInput.value
+            );
             musicVolumeInput.value = String(Math.round(SoundEngine.musicVolume * 100));
             musicVolumeValue.textContent = `${musicVolumeInput.value}%`;
             musicMutedToggle.checked = SoundEngine.isMusicMuted;
@@ -3129,31 +3165,29 @@
             effectsMutedToggle.checked = SoundEngine.areEffectsMuted;
             showView('preferences-view');
         });
-        profileImageInput.addEventListener('click', () => {
-            profileImageInput.value = '';
-        });
-        profileImageInput.addEventListener('change', async () => {
-            const file = profileImageInput.files?.[0];
-            if (!file) return;
-            profilePhotoStatus.textContent = 'Preparando foto...';
-            try {
-                const avatar = await encodeProfileAvatar(file);
-                localStorage.setItem('player-avatar', avatar);
-                if (currentUser) currentUser.user_metadata.avatar = avatar;
-                renderProfileAvatarPreview(avatar);
-                profilePhotoStatus.textContent = 'Foto salva neste aparelho e compartilhada ao entrar em uma sala.';
-            } catch (error) {
-                console.error('Não foi possível salvar a foto do perfil.', error);
-                const message = error instanceof Error ? error.message : 'Não foi possível salvar a foto.';
-                profilePhotoStatus.textContent = message;
-                showToast(message);
-            }
+        [
+            [profileImageInput, profilePhotoStatus],
+            [authProfileImageInput, authProfilePhotoStatus]
+        ].forEach(([input, status]) => {
+            input.addEventListener('click', () => {
+                input.value = '';
+            });
+            input.addEventListener('change', () => {
+                void saveProfileAvatarFromInput(input, status);
+            });
         });
         removeProfileAvatarBtn.addEventListener('click', () => {
             localStorage.removeItem('player-avatar');
             if (currentUser?.user_metadata) delete currentUser.user_metadata.avatar;
             renderProfileAvatarPreview(null);
+            renderProfileAvatarPreview(null, authProfileAvatarPreview, playerNameInput.value);
             profilePhotoStatus.textContent = 'Foto removida. Os outros jogadores verão seu avatar padrão.';
+            authProfilePhotoStatus.textContent = 'Foto removida. Você poderá escolher outra antes de continuar.';
+        });
+        playerNameInput.addEventListener('input', () => {
+            if (!localStorage.getItem('player-avatar')) {
+                renderProfileAvatarPreview(null, authProfileAvatarPreview, playerNameInput.value);
+            }
         });
         musicVolumeInput.addEventListener('input', () => {
             SoundEngine.setMusicVolume(musicVolumeInput.value);
@@ -3175,6 +3209,7 @@
             localStorage.setItem('player-name', name);
             currentUser = createPlayer(name);
             renderProfileAvatarPreview(currentUser.user_metadata.avatar);
+            renderProfileAvatarPreview(currentUser.user_metadata.avatar, authProfileAvatarPreview, name);
             playerNameInput.value = name;
             welcomeMessage.textContent = `Bem-vindo, ${name}`;
             showToast('Nome alterado.');
@@ -3247,6 +3282,9 @@
             currentUser = createPlayer(savedName);
             welcomeMessage.textContent = `Bem-vindo, ${savedName}`;
         }
+        const savedAvatar = localStorage.getItem('player-avatar');
+        renderProfileAvatarPreview(savedAvatar, profileAvatarPreview, savedName || '');
+        renderProfileAvatarPreview(savedAvatar, authProfileAvatarPreview, playerNameInput.value);
         showView('auth-view');
         window.addEventListener('beforeunload', saveActiveRoomSession);
         toggleLoading(false);
