@@ -294,7 +294,8 @@
         <div id="auth-view" class="app-view hidden text-[#4a2c2a] max-w-md mx-auto">
             <h2 class="text-2xl font-bold text-center mb-4 font-title">Digite seu nome</h2>
             <form id="player-name-form">
-                <input type="text" id="player-name-input" required maxlength="15" class="w-full px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Como os outros verão você">
+                <input type="text" id="player-name-input" maxlength="15" aria-describedby="player-name-error" class="w-full px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Como os outros verão você">
+                <p id="player-name-error" class="mt-2 hidden text-sm font-bold text-red-700" role="alert">Digite seu nome para continuar.</p>
                 <div class="mt-4 mb-5 flex items-center justify-center gap-4">
                     <div id="auth-profile-avatar-preview" class="h-20 w-20 shrink-0 overflow-hidden rounded-full bg-[#4a2c2a] text-[#e5a938] flex items-center justify-center text-2xl font-bold"></div>
                     <div>
@@ -823,6 +824,7 @@
         const roomView = document.getElementById('room-view');
         const playerNameForm = document.getElementById('player-name-form');
         const playerNameInput = document.getElementById('player-name-input');
+        const playerNameError = document.getElementById('player-name-error');
         const authProfileImageInput = document.getElementById('auth-profile-image-input');
         const authProfileAvatarPreview = document.getElementById('auth-profile-avatar-preview');
         const authProfilePhotoStatus = document.getElementById('auth-profile-photo-status');
@@ -3322,7 +3324,14 @@
         playerNameForm.addEventListener('submit', e => {
             e.preventDefault();
             const name = playerNameInput.value.trim();
-            if (!name) return;
+            if (!name) {
+                playerNameError.classList.remove('hidden');
+                playerNameInput.setAttribute('aria-invalid', 'true');
+                playerNameInput.focus();
+                return;
+            }
+            playerNameError.classList.add('hidden');
+            playerNameInput.removeAttribute('aria-invalid');
             localStorage.setItem('player-name', name);
             currentUser = createPlayer(name);
             welcomeMessage.textContent = `Bem-vindo, ${name}`;
@@ -3332,6 +3341,11 @@
             } else {
                 showView(selectedModeView);
             }
+        });
+        playerNameInput.addEventListener('input', () => {
+            if (!playerNameInput.value.trim()) return;
+            playerNameError.classList.add('hidden');
+            playerNameInput.removeAttribute('aria-invalid');
         });
 
         logoutBtn.addEventListener('click', () => {
