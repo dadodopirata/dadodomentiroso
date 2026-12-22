@@ -1873,7 +1873,7 @@
                                 ]
                             };
                         }
-                        if (onlyHostRemains) {
+                        if (onlyHostRemains && !isBotGame) {
                             revealedState = closeRoomForInsufficientPlayers(revealedState);
                         } else if (winnerId) {
                             revealedState = addRoomEventToState(revealedState, 'game_ended', winnerId, presences[winnerId]?.[0]?.name || 'O Vencedor');
