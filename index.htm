@@ -1006,7 +1006,13 @@
                 }
 
                 const nextPlayerId = getNextPlayerId(turnOrder, players, botId);
-                const nextHistory = [...bidHistory, { type: 'bid', playerId: botId, quantity: nextQty, face: nextFace }];
+                const nextHistory = [...bidHistory, {
+                    type: 'bid',
+                    playerId: botId,
+                    quantity: nextQty,
+                    face: nextFace,
+                    createdAt: Date.now()
+                }];
                 const nextName = presences[nextPlayerId]?.[0]?.name || '...';
 
                 await updateAndBroadcastGameState({
@@ -1089,7 +1095,71 @@
                 return;
             }
 
-            historyMessages.innerHTML = '';
+            historyMessages.replaceChildren();
+            const bidHistory = Array.isArray(gameState?.bidHistory) ? gameState.bidHistory : [];
+            const roomEvents = Array.isArray(gameState?.roomEvents) ? gameState.roomEvents : [];
+            const bids = bidHistory.filter(item => item.type === 'bid');
+            const isNewBid = bids.length > lastRenderedBidCount;
+            const latestBid = bids[bids.length - 1];
+            lastRenderedBidCount = bids.length;
+
+            const historyItems = [
+                ...roomEvents.map((item, index) => ({
+                    type: 'room_event',
+                    item,
+                    timestamp: Number.isFinite(item.createdAt) ? item.createdAt : 0,
+                    index
+                })),
+                ...bidHistory.map((item, index) => ({
+                    type: item.type,
+                    item,
+                    timestamp: Number.isFinite(item.createdAt) ? item.createdAt : 0,
+                    index
+                }))
+            ].sort((a, b) => b.timestamp - a.timestamp || b.index - a.index);
+
+            historyItems.forEach(historyItem => {
+                if (historyItem.type === 'room_event') {
+                    const roomEvent = historyItem.item;
+                    const eventMessage = document.createElement('div');
+                    eventMessage.className = 'p-2 rounded-lg w-full bg-amber-100 border border-amber-300 text-center text-amber-900 font-semibold';
+                    const messages = {
+                        left: `${roomEvent.playerName} saiu da sala e foi removido da partida.`,
+                        returned: `${roomEvent.playerName} retornou à sala.`,
+                        disconnected: `${roomEvent.playerName} perdeu a conexão e tem 3 minutos para voltar.`,
+                        timed_out: `${roomEvent.playerName} não voltou em 3 minutos e foi removido da partida.`,
+                        host_changed: `${roomEvent.playerName} agora é o anfitrião.`,
+                        closed: roomEvent.playerName
+                    };
+                    eventMessage.textContent = messages[roomEvent.action] || `${roomEvent.playerName}: ${roomEvent.action}.`;
+                    historyMessages.appendChild(eventMessage);
+                    return;
+                }
+
+                if (historyItem.type === 'status') {
+                    const statusMessage = document.createElement('div');
+                    statusMessage.className = 'p-2 rounded-lg w-full bg-amber-100 border border-amber-300 text-center text-amber-900 font-semibold';
+                    statusMessage.textContent = historyItem.item.message;
+                    historyMessages.appendChild(statusMessage);
+                    return;
+                }
+
+                if (historyItem.type !== 'bid') return;
+                const item = historyItem.item;
+                const msgDiv = document.createElement('div');
+                const bidderName = presences[item.playerId]?.[0]?.name || 'Jogador';
+                const isSelf = item.playerId === currentUser.id;
+                const dropClass = (isNewBid && item === latestBid) ? ' animate-bid-drop-in' : '';
+                msgDiv.className = `p-3 rounded-lg w-full ${isSelf ? 'bg-blue-100 border border-blue-200' : 'bg-white shadow-sm border border-gray-200'}${dropClass}`;
+                msgDiv.innerHTML = `<p class="text-lg font-semibold ${isSelf ? 'text-blue-800' : 'text-gray-800'}">${escapeHtml(bidderName)}:</p>
+                    <div class="flex items-center gap-2 mt-1">
+                        <span class="text-gray-600 text-lg">Apostou: </span>
+                        <span class="font-bold text-2xl text-gray-900">${item.quantity} x</span>
+                        ${diceSVGTags[item.face].replace('class="w-8 h-8"', 'class="w-10 h-10"')}
+                    </div>`;
+                historyMessages.appendChild(msgDiv);
+            });
+
             if (isSpectator) {
                 const spectatorPanel = document.createElement('div');
                 spectatorPanel.className = 'p-4 rounded-lg w-full bg-[#f3e9d2] border-2 border-[#e5a938] text-[#4a2c2a] shadow-md';
@@ -1119,42 +1189,6 @@
                 }
                 historyMessages.appendChild(spectatorPanel);
             }
-
-            const bidHistory = Array.isArray(gameState?.bidHistory) ? gameState.bidHistory : [];
-            const roomEvents = Array.isArray(gameState?.roomEvents) ? gameState.roomEvents : [];
-            roomEvents.forEach(roomEvent => {
-                const eventMessage = document.createElement('div');
-                eventMessage.className = 'p-2 rounded-lg w-full bg-amber-100 border border-amber-300 text-center text-amber-900 font-semibold';
-                const messages = {
-                    left: `${roomEvent.playerName} saiu da sala e foi removido da partida.`,
-                    returned: `${roomEvent.playerName} retornou à sala.`,
-                    disconnected: `${roomEvent.playerName} perdeu a conexão e tem 3 minutos para voltar.`,
-                    timed_out: `${roomEvent.playerName} não voltou em 3 minutos e foi removido da partida.`,
-                    host_changed: `${roomEvent.playerName} agora é o anfitrião.`,
-                    closed: roomEvent.playerName
-                };
-                eventMessage.textContent = messages[roomEvent.action] || `${roomEvent.playerName}: ${roomEvent.action}.`;
-                historyMessages.appendChild(eventMessage);
-            });
-
-            const bids = bidHistory.filter(item => item.type === 'bid');
-            const isNewBid = bids.length > lastRenderedBidCount;
-            lastRenderedBidCount = bids.length;
-
-            bids.slice().reverse().forEach((item, idx) => {
-                const msgDiv = document.createElement('div');
-                const bidderName = presences[item.playerId]?.[0]?.name || 'Jogador';
-                const isSelf = item.playerId === currentUser.id;
-                const dropClass = (isNewBid && idx === 0) ? ' animate-bid-drop-in' : '';
-                msgDiv.className = `p-3 rounded-lg w-full ${isSelf ? 'bg-blue-100 border border-blue-200' : 'bg-white shadow-sm border border-gray-200'}${dropClass}`;
-                msgDiv.innerHTML = `<p class="text-lg font-semibold ${isSelf ? 'text-blue-800' : 'text-gray-800'}">${escapeHtml(bidderName)}:</p>
-                    <div class="flex items-center gap-2 mt-1">
-                        <span class="text-gray-600 text-lg">Apostou: </span>
-                        <span class="font-bold text-2xl text-gray-900">${item.quantity} x</span>
-                        ${diceSVGTags[item.face].replace('class="w-8 h-8"', 'class="w-10 h-10"')}
-                    </div>`;
-                historyMessages.appendChild(msgDiv);
-            });
 
             myDiceDisplay.innerHTML = '';
             if (myPlayerState && !isSpectator) {
@@ -1334,10 +1368,18 @@
                     currentPlayer: nextPlayerId,
                     roundResults: [
                         ...(Array.isArray(gameState.roundResults) ? gameState.roundResults : []),
-                        ...(gameState.roundInfo.roundSummary ? [{ round: gameState.round, summary: gameState.roundInfo.roundSummary }] : [])
+                        ...(gameState.roundInfo.roundSummary ? [{
+                            round: gameState.round,
+                            summary: gameState.roundInfo.roundSummary,
+                            createdAt: Date.now()
+                        }] : [])
                     ],
                     roundInfo: { phase: 'bidding', actionTaker: null, bidder: null, challenger: null, loser: null, losers: [], actualQuantity: 0, message: '', roundSummary: '' },
-                    bidHistory: [{ type: 'status', message: `Rodada ${gameState.round + 1} começou!` }]
+                    bidHistory: [{
+                        type: 'status',
+                        message: `Rodada ${gameState.round + 1} começou!`,
+                        createdAt: Date.now()
+                    }]
                 };
                 for (const id in nextState.players) {
                     nextState.players[id].dice = Array.from({ length: nextState.players[id].diceCount }, () => Math.floor(Math.random() * 6) + 1);
@@ -1372,7 +1414,7 @@
             const container = document.getElementById('room-lobby-history');
             if (!container) return;
             container.replaceChildren();
-            roomEventHistory.forEach(roomEvent => {
+            roomEventHistory.slice().reverse().forEach(roomEvent => {
                 const entry = document.createElement('p');
                 entry.className = 'rounded bg-[#4a2c2a] bg-opacity-80 p-2 text-sm text-[#f3e9d2]';
                 entry.textContent = `${roomEvent.playerName}: ${roomEvent.action === 'host_changed' ? 'agora é o anfitrião.' : roomEvent.action === 'left' ? 'saiu da sala.' : roomEvent.action === 'disconnected' ? 'perdeu a conexão e tem 3 minutos para retornar.' : 'retornou à sala.'}`;
@@ -1385,7 +1427,7 @@
                 ...state,
                 roomEvents: [
                     ...(Array.isArray(state.roomEvents) ? state.roomEvents : []),
-                    { id: crypto.randomUUID(), action, playerId, playerName }
+                    { id: crypto.randomUUID(), action, playerId, playerName, createdAt: Date.now() }
                 ]
             };
         }
@@ -1552,7 +1594,7 @@
         }
 
         function recordRoomEvent(action, playerId, playerName, statePatch = {}) {
-            const roomEvent = { id: crypto.randomUUID(), action, playerId, playerName };
+            const roomEvent = { id: crypto.randomUUID(), action, playerId, playerName, createdAt: Date.now() };
             const eventMessage = {
                 type: 'broadcast',
                 event: 'room_event_update',
@@ -1874,8 +1916,8 @@
                 delete roomDisconnectedPlayers[oldHostId];
                 roomEventHistory = [
                     ...roomEventHistory,
-                    { id: crypto.randomUUID(), action: 'timed_out', playerId: oldHostId, playerName: oldHostName },
-                    { id: crypto.randomUUID(), action: 'host_changed', playerId: currentUser.id, playerName: currentUser.user_metadata.name }
+                    { id: crypto.randomUUID(), action: 'timed_out', playerId: oldHostId, playerName: oldHostName, createdAt: Date.now() },
+                    { id: crypto.randomUUID(), action: 'host_changed', playerId: currentUser.id, playerName: currentUser.user_metadata.name, createdAt: Date.now() }
                 ];
                 currentRoom.creator_id = currentUser.id;
                 presences = { [currentUser.id]: [{ name: currentUser.user_metadata.name }] };
@@ -2288,7 +2330,13 @@
                 nextState = closeRoomForInsufficientPlayers(nextState);
             } else {
                 const action = permanent ? 'left' : 'disconnected';
-                roomEventHistory = [...roomEventHistory, { id: crypto.randomUUID(), action, playerId: currentUser.id, playerName: currentUser.user_metadata.name }];
+                roomEventHistory = [...roomEventHistory, {
+                    id: crypto.randomUUID(),
+                    action,
+                    playerId: currentUser.id,
+                    playerName: currentUser.user_metadata.name,
+                    createdAt: Date.now()
+                }];
                 const nextRoster = { ...roomRoster };
                 const nextDisconnected = { ...roomDisconnectedPlayers };
                 if (permanent) {
@@ -2303,7 +2351,13 @@
                 }
                 roomRoster = nextRoster;
                 roomDisconnectedPlayers = nextDisconnected;
-                roomEventHistory = [...roomEventHistory, { id: crypto.randomUUID(), action: 'host_changed', playerId: nextHostId, playerName: presences[nextHostId]?.[0]?.name || 'Jogador' }];
+                roomEventHistory = [...roomEventHistory, {
+                    id: crypto.randomUUID(),
+                    action: 'host_changed',
+                    playerId: nextHostId,
+                    playerName: presences[nextHostId]?.[0]?.name || 'Jogador',
+                    createdAt: Date.now()
+                }];
             }
 
             const nextPresences = { ...presences };
@@ -2399,7 +2453,13 @@
             }
             actionModalOverlay.classList.add('hidden');
             const nextPlayerId = getNextPlayerId(gameState.turnOrder, gameState.players, currentUser.id);
-            const nextHistory = [...gameState.bidHistory, { type: 'bid', playerId: currentUser.id, quantity, face }];
+            const nextHistory = [...gameState.bidHistory, {
+                type: 'bid',
+                playerId: currentUser.id,
+                quantity,
+                face,
+                createdAt: Date.now()
+            }];
             await updateAndBroadcastGameState({
                 ...gameState,
                 currentBid: { quantity, face },
