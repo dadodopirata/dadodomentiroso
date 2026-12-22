@@ -335,6 +335,7 @@
                             </svg>
                         </button>
                         <h3 class="text-2xl font-bold text-center mb-4 font-title">Seu Lance</h3>
+                        <p id="bid-error-message" class="text-center text-sm font-bold text-red-700 mb-3 min-h-5" role="alert" aria-live="polite"></p>
 
                         <div id="bid-container" class="flex items-center justify-center gap-4 mb-6">
                             <div class="flex items-center gap-2">
@@ -704,6 +705,7 @@
         const gamePlayerList = document.getElementById('game-player-list');
         const bidQuantityDisplay = document.getElementById('bid-quantity-display');
         const bidFaceDisplay = document.getElementById('bid-face-display');
+        const bidErrorMessage = document.getElementById('bid-error-message');
         const increaseQuantityBtn = document.getElementById('increase-quantity-btn');
         const decreaseQuantityBtn = document.getElementById('decrease-quantity-btn');
         const increaseFaceBtn = document.getElementById('increase-face-btn');
@@ -2555,32 +2557,37 @@
         }
         playTurnBtn.addEventListener('click', () => {
             if (!canCurrentPlayerAct()) return;
+            bidErrorMessage.textContent = '';
             actionModalOverlay.classList.remove('hidden');
         });
         closeActionModalBtn.addEventListener('click', () => {
+            bidErrorMessage.textContent = '';
             actionModalOverlay.classList.add('hidden');
         });
         actionModalOverlay.addEventListener('click', (e) => {
             if (e.target === actionModalOverlay) {
+                bidErrorMessage.textContent = '';
                 actionModalOverlay.classList.add('hidden');
             }
         });
         decreaseQuantityBtn.addEventListener('click', () => {
+            bidErrorMessage.textContent = '';
             const minQty = gameState?.currentBid?.quantity || 1;
             if (currentBidInput.quantity > minQty) { currentBidInput.quantity--; updateBidUI(); }
         });
-        increaseQuantityBtn.addEventListener('click', () => { currentBidInput.quantity++; updateBidUI(); });
-        decreaseFaceBtn.addEventListener('click', () => { currentBidInput.face = currentBidInput.face > 1 ? currentBidInput.face - 1 : 6; updateBidUI(); });
-        increaseFaceBtn.addEventListener('click', () => { currentBidInput.face = currentBidInput.face < 6 ? currentBidInput.face + 1 : 1; updateBidUI(); });
+        increaseQuantityBtn.addEventListener('click', () => { bidErrorMessage.textContent = ''; currentBidInput.quantity++; updateBidUI(); });
+        decreaseFaceBtn.addEventListener('click', () => { bidErrorMessage.textContent = ''; currentBidInput.face = currentBidInput.face > 1 ? currentBidInput.face - 1 : 6; updateBidUI(); });
+        increaseFaceBtn.addEventListener('click', () => { bidErrorMessage.textContent = ''; currentBidInput.face = currentBidInput.face < 6 ? currentBidInput.face + 1 : 1; updateBidUI(); });
 
         bidBtn.addEventListener('click', async () => {
             if (!canCurrentPlayerAct()) return;
             const { quantity, face } = currentBidInput;
             const cb = gameState.currentBid;
             if (cb && (quantity < cb.quantity || (quantity === cb.quantity && face <= cb.face))) {
-                showToast('Seu lance deve ser maior que o lance atual.');
+                bidErrorMessage.textContent = 'Seu lance deve ser maior que o lance atual.';
                 return;
             }
+            bidErrorMessage.textContent = '';
             actionModalOverlay.classList.add('hidden');
             const nextPlayerId = getNextPlayerId(gameState.turnOrder, gameState.players, currentUser.id);
             const nextHistory = [...gameState.bidHistory, {
