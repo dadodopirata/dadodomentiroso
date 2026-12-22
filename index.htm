@@ -412,13 +412,13 @@
                     </div>
                 </div>
 
-                <div id="round-result-overlay" class="fixed inset-0 w-screen h-screen bg-[#3d2323] bg-opacity-95 flex flex-col items-center justify-center hidden p-4 z-[80] text-[#f3e9d2] opacity-0 transition-opacity duration-700 ease-in">
-                    <div class="bg-[#4a2c2a] p-8 rounded-2xl shadow-2xl w-full h-full max-w-none text-center flex flex-col items-center justify-center overflow-y-auto">
-                        <h2 id="round-result-title" class="text-4xl font-extrabold text-[#e5a938] mb-2 font-title">Resultado da Rodada</h2>
-                        <p id="round-result-message" class="text-lg mb-6 break-words"></p>
-                        <div id="all-dice-reveal" class="mb-6 p-4 rounded-lg bg-[#3d2323] max-h-64 overflow-y-auto w-full space-y-3"></div>
-                        <button id="close-round-result-btn" type="button" class="bg-[#e5a938] text-[#4a2c2a] font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#c08e2a]">Fechar</button>
-                        <div id="end-game-buttons" class="hidden mt-4 space-y-2">
+                <div id="round-result-overlay" class="fixed inset-0 w-screen h-screen bg-[#3d2323] bg-opacity-95 flex flex-col items-center justify-center hidden p-1 sm:p-2 z-[80] text-[#f3e9d2] opacity-0 transition-opacity duration-700 ease-in">
+                    <div class="bg-[#4a2c2a] p-3 sm:p-5 md:p-8 rounded-xl sm:rounded-2xl shadow-2xl w-full h-full max-w-none min-h-0 text-center flex flex-col items-center overflow-hidden">
+                        <h2 id="round-result-title" class="text-2xl sm:text-4xl font-extrabold text-[#e5a938] mb-2 font-title shrink-0">Resultado da Rodada</h2>
+                        <p id="round-result-message" class="text-base sm:text-lg mb-3 sm:mb-4 break-words shrink-0"></p>
+                        <div id="all-dice-reveal" class="flex-1 min-h-0 mb-3 p-2 sm:p-4 rounded-lg bg-[#3d2323] overflow-y-auto w-full space-y-3"></div>
+                        <button id="close-round-result-btn" type="button" class="shrink-0 bg-[#e5a938] text-[#4a2c2a] font-bold py-2 sm:py-3 px-6 sm:px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#c08e2a]">Fechar</button>
+                        <div id="end-game-buttons" class="hidden shrink-0 mt-3 space-y-2">
                             <button id="final-back-to-lobby-btn" type="button" class="bg-[#003366] text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#001a33]">Sair</button>
                             <button id="final-leave-room-btn" type="button" class="bg-[#003366] text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#001a33]">Sair</button>
                         </div>
@@ -1268,7 +1268,7 @@
                             : `<div class="inline-block">${svg}</div>`;
                     }).join('');
                     const cls = isLoser ? 'p-3 rounded-lg bg-red-800/50 border border-red-600' : 'p-3 rounded-lg bg-gray-600';
-                    allDiceReveal.innerHTML += `<div class="${cls}"><p class="font-bold text-white mb-2">${escapeHtml(playerName)}:</p><div class="flex justify-center gap-2">${diceHtml}</div></div>`;
+                    allDiceReveal.innerHTML += `<div class="${cls}"><p class="font-bold text-white mb-2">${escapeHtml(playerName)}:</p><div class="flex flex-wrap justify-center gap-2">${diceHtml}</div></div>`;
                 }
                 const remaining = Object.values(players).filter(p => p.diceCount > 0).length;
                 const isHost = currentUser.id === currentRoom?.creator_id;
