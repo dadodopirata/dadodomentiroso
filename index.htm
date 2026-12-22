@@ -1408,6 +1408,14 @@
                 (hostConnectionLost || getDisconnectedGamePlayerIds().length > 0)
             );
         }
+        function isCurrentRoomHost() {
+            return Boolean(
+                currentUser?.id &&
+                currentRoom &&
+                currentUser.id === currentRoom.creator_id &&
+                peer?.id === `liar-dice-${currentRoom.room_code}`
+            );
+        }
         function clearGameProgressionTimeouts() {
             clearTimeout(roundResolutionTimeoutId);
             roundResolutionTimeoutId = null;
@@ -1418,10 +1426,13 @@
             const disconnectedIds = getDisconnectedGamePlayerIds();
             const isPaused = isGamePausedForConnections();
             disconnectPauseOverlay.classList.toggle('hidden', !isPaused);
+            const isHost = isCurrentRoomHost();
+            const canRemoveDisconnectedPlayers = isPaused && isHost && disconnectedIds.length > 0;
+            removeDisconnectedBtn.classList.toggle('hidden', !canRemoveDisconnectedPlayers);
+            removeDisconnectedBtn.disabled = !canRemoveDisconnectedPlayers;
             if (!isPaused) return;
 
             clearGameProgressionTimeouts();
-            const isHost = currentUser?.id === currentRoom?.creator_id;
             const previousSelection = new Set(
                 [...disconnectPlayerList.querySelectorAll('input:checked')].map(input => input.value)
             );
@@ -1447,10 +1458,6 @@
                 item.appendChild(name);
                 disconnectPlayerList.appendChild(item);
             });
-
-            const canRemoveDisconnectedPlayers = isHost && disconnectedIds.length > 0;
-            removeDisconnectedBtn.classList.toggle('hidden', !canRemoveDisconnectedPlayers);
-            removeDisconnectedBtn.disabled = !canRemoveDisconnectedPlayers;
         }
         function resumeGameProgression() {
             if (isGamePausedForConnections() || !gameState || !gameStarted ||
@@ -2248,7 +2255,7 @@
         }
 
         async function removeSelectedDisconnectedPlayers() {
-            if (currentUser?.id !== currentRoom?.creator_id || !gameState) return;
+            if (!isCurrentRoomHost() || !gameState) return;
             const selectedIds = [...disconnectPlayerList.querySelectorAll('input:checked')]
                 .map(input => input.value)
                 .filter(id => getDisconnectedGamePlayerIds().includes(id));
