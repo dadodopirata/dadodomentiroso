@@ -22,6 +22,11 @@
         #history-container, #all-dice-reveal, #lobby-wait-content, #settings-modal > div {
             overscroll-behavior: contain;
         }
+        #round-result-overlay {
+            height: 100vh;
+            height: 100dvh;
+            padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1.5rem);
+        }
         .loader {
             border-top-color: #e5a938;
             animation: spin 1s linear infinite;
