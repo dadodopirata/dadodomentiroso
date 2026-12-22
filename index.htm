@@ -229,10 +229,25 @@
 
         <!-- View inicial -->
         <div id="initial-view" class="app-view hidden text-[#4a2c2a] max-w-md mx-auto flex flex-col gap-4">
-            <h2 class="text-xl font-bold text-center font-title">Escolha como quer jogar</h2>
             <button id="play-multiplayer-btn" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-green-900">Jogar Multiplayer</button>
             <button id="play-bots-btn" class="w-full bg-[#003366] hover:bg-[#004080] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33]">Contra o Computador</button>
             <button id="initial-how-to-play-btn" class="w-full bg-[#4a2c2a] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#2c1a1a]">Como Jogar</button>
+            <button id="preferences-btn" class="w-full bg-[#6b4c3b] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#4a2c2a]">Preferências</button>
+        </div>
+
+        <!-- Preferências -->
+        <div id="preferences-view" class="app-view hidden text-[#4a2c2a] max-w-md mx-auto">
+            <h2 class="text-2xl font-bold text-center mb-6 font-title">Preferências</h2>
+            <label for="sound-muted-toggle" class="flex items-center gap-3 p-4 rounded-lg bg-[#e6dac0] font-bold">
+                <input id="sound-muted-toggle" type="checkbox" class="h-5 w-5 accent-[#4a2c2a]">
+                Mutar todos os sons
+            </label>
+            <form id="preferences-name-form" class="mt-6">
+                <label for="preferences-name-input" class="block text-sm font-bold mb-2">Nome do personagem</label>
+                <input type="text" id="preferences-name-input" required maxlength="15" class="w-full px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Como os outros verão você">
+                <button type="submit" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33] mt-4">Salvar nome</button>
+            </form>
+            <button id="back-to-menu-from-preferences-btn" type="button" class="w-full bg-[#4a2c2a] text-white font-bold py-2 px-4 rounded-lg mt-4">Voltar ao menu</button>
         </div>
 
         <!-- Identificação -->
@@ -571,7 +586,7 @@
         let audioCtx = null;
         const SoundEngine = {
             bgMusic: null,
-            isMuted: false,
+            isMuted: localStorage.getItem('sound-muted') === 'true',
             init() {
                 if (!audioCtx) {
                     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -591,13 +606,20 @@
                     this.bgMusic.pause();
                 }
             },
-            toggleMusic() {
-                this.isMuted = !this.isMuted;
+            setMuted(isMuted) {
+                this.isMuted = isMuted;
+                localStorage.setItem('sound-muted', String(isMuted));
                 this.updateBGMusic();
                 document.getElementById('music-on-icon')?.classList.toggle('hidden', this.isMuted);
                 document.getElementById('music-off-icon')?.classList.toggle('hidden', !this.isMuted);
+                const soundMutedToggle = document.getElementById('sound-muted-toggle');
+                if (soundMutedToggle) soundMutedToggle.checked = this.isMuted;
+            },
+            toggleMusic() {
+                this.setMuted(!this.isMuted);
             },
             play(type) {
+                if (this.isMuted) return;
                 this.init();
                 if (audioCtx.state === 'suspended') audioCtx.resume();
                 const now = audioCtx.currentTime;
@@ -709,6 +731,9 @@
         const roomView = document.getElementById('room-view');
         const playerNameForm = document.getElementById('player-name-form');
         const playerNameInput = document.getElementById('player-name-input');
+        const preferencesNameForm = document.getElementById('preferences-name-form');
+        const preferencesNameInput = document.getElementById('preferences-name-input');
+        const soundMutedToggle = document.getElementById('sound-muted-toggle');
         const joinRoomForm = document.getElementById('join-room-form');
         const topRightControls = document.getElementById('top-right-controls');
         const musicToggleBtn = document.getElementById('music-toggle-btn');
@@ -721,6 +746,7 @@
         const logoutBtn = document.getElementById('logout-btn');
         const howToPlayBtn = document.getElementById('how-to-play-btn');
         const botHowToPlayBtn = document.getElementById('bot-how-to-play-btn');
+        const preferencesBtn = document.getElementById('preferences-btn');
         const backToLobbyFromHowToPlayBtn = document.getElementById('back-to-lobby-from-how-to-play-btn');
         const leaveRoomBtn = document.getElementById('leave-room-btn');
         const roomCodeDisplay = document.getElementById('room-code-display');
@@ -820,11 +846,11 @@
             playSound('transition-sound');
             SoundEngine.updateBGMusic();
             if (viewId !== 'how-to-play-view') lastMainView = viewId;
-            ['initial-view', 'auth-view', 'lobby-view', 'bot-lobby-view', 'room-view', 'how-to-play-view'].forEach(id => {
+            ['initial-view', 'preferences-view', 'auth-view', 'lobby-view', 'bot-lobby-view', 'room-view', 'how-to-play-view'].forEach(id => {
                 document.getElementById(id).classList.add('hidden');
             });
             document.getElementById(viewId).classList.remove('hidden');
-            const isAuthOrLobby = ['initial-view', 'auth-view', 'lobby-view', 'bot-lobby-view'].includes(viewId);
+            const isAuthOrLobby = ['initial-view', 'preferences-view', 'auth-view', 'lobby-view', 'bot-lobby-view'].includes(viewId);
             topRightControls.classList.toggle('hidden', !isAuthOrLobby);
             profileBtn.classList.add('hidden');
         }
@@ -2813,6 +2839,26 @@
         }
 
         musicToggleBtn.addEventListener('click', () => SoundEngine.toggleMusic());
+        preferencesBtn.addEventListener('click', () => {
+            preferencesNameInput.value = currentUser?.user_metadata.name || localStorage.getItem('player-name') || '';
+            soundMutedToggle.checked = SoundEngine.isMuted;
+            showView('preferences-view');
+        });
+        soundMutedToggle.addEventListener('change', () => SoundEngine.setMuted(soundMutedToggle.checked));
+        preferencesNameForm.addEventListener('submit', e => {
+            e.preventDefault();
+            const name = preferencesNameInput.value.trim();
+            if (!name) {
+                showToast('Digite seu nome.');
+                return;
+            }
+            localStorage.setItem('player-name', name);
+            currentUser = createPlayer(name);
+            playerNameInput.value = name;
+            welcomeMessage.textContent = `Bem-vindo, ${name}`;
+            showToast('Nome alterado.');
+        });
+        document.getElementById('back-to-menu-from-preferences-btn').addEventListener('click', () => showView('initial-view'));
         settingsBtn.addEventListener('click', () => {
             populateRoomInfo();
             settingsRoomView.classList.remove('hidden');
@@ -2875,6 +2921,8 @@
         document.getElementById('back-to-main-menu-from-bot-btn').addEventListener('click', () => showView('initial-view'));
 
         const savedName = localStorage.getItem('player-name');
+        document.getElementById('music-on-icon').classList.toggle('hidden', SoundEngine.isMuted);
+        document.getElementById('music-off-icon').classList.toggle('hidden', !SoundEngine.isMuted);
         if (savedName) playerNameInput.value = savedName;
         if (savedName) {
             currentUser = createPlayer(savedName);
