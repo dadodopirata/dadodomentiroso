@@ -325,7 +325,6 @@
 
             <p id="lobby-message" class="text-center text-red-700 text-sm mt-4"></p>
 
-            <button id="how-to-play-btn" class="w-full bg-[#4a2c2a] text-white font-bold py-2 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mt-6 border-b-4 border-[#2c1a1a]">Como Jogar</button>
             <button id="back-to-main-menu-from-lobby-btn" type="button" class="w-full bg-[#003366] text-white font-bold py-2 px-4 rounded-lg mt-3">Voltar ao menu</button>
         </div>
 
@@ -359,7 +358,6 @@
             <button id="start-bot-game-btn" type="button" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-green-900 mt-4">
                 Iniciar Jogo
             </button>
-            <button id="bot-how-to-play-btn" type="button" class="w-full bg-[#4a2c2a] text-white font-bold py-2 px-4 rounded-lg mt-3">Como Jogar</button>
             <button id="back-to-main-menu-from-bot-btn" type="button" class="w-full bg-[#003366] text-white font-bold py-2 px-4 rounded-lg mt-3">Voltar ao menu</button>
         </div>
 
@@ -843,8 +841,6 @@
         const botCountSelect = document.getElementById('bot-count-select');
         const startBotGameBtn = document.getElementById('start-bot-game-btn');
         const logoContainer = document.getElementById('logo-container');
-        const howToPlayBtn = document.getElementById('how-to-play-btn');
-        const botHowToPlayBtn = document.getElementById('bot-how-to-play-btn');
         const preferencesBtn = document.getElementById('preferences-btn');
         const backToLobbyFromHowToPlayBtn = document.getElementById('back-to-lobby-from-how-to-play-btn');
         const leaveRoomBtn = document.getElementById('leave-room-btn');
@@ -3350,8 +3346,6 @@
         document.getElementById('play-multiplayer-btn').addEventListener('click', () => openGameMode('lobby-view'));
         document.getElementById('play-bots-btn').addEventListener('click', () => openGameMode('bot-lobby-view'));
         document.getElementById('initial-how-to-play-btn').addEventListener('click', () => showView('how-to-play-view'));
-        howToPlayBtn.addEventListener('click', () => showView('how-to-play-view'));
-        botHowToPlayBtn.addEventListener('click', () => showView('how-to-play-view'));
         backToLobbyFromHowToPlayBtn.addEventListener('click', () => showView(lastMainView || 'lobby-view'));
         document.getElementById('back-to-main-menu-from-lobby-btn').addEventListener('click', () => showView('initial-view'));
         document.getElementById('back-to-main-menu-from-bot-btn').addEventListener('click', () => showView('initial-view'));
