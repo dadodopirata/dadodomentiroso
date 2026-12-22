@@ -22,6 +22,13 @@
         #history-container, #all-dice-reveal, #lobby-wait-content, #settings-modal > div {
             overscroll-behavior: contain;
         }
+        #history-container {
+            top: 4rem;
+            bottom: 0;
+        }
+        #history-container.has-bottom-panel {
+            bottom: 120px;
+        }
         #round-result-overlay {
             height: 100vh;
             height: 100dvh;
@@ -348,16 +355,16 @@
                     </div>
                 </div>
 
-                <div id="history-container" class="absolute inset-0 pt-20 pb-[120px] overflow-y-auto w-full px-4">
-                    <div class="w-full max-w-4xl mx-auto flex flex-col gap-3 pt-4">
-                        <div id="game-player-panel" class="sticky top-16 z-20 w-full h-[220px] md:h-[360px] p-3 rounded-lg bg-[#4a2c2a] border-2 border-[#e5a938] text-[#f3e9d2] shadow-md flex flex-col">
+                <div id="history-container" class="absolute left-0 right-0 overflow-hidden w-full px-4">
+                    <div class="w-full max-w-4xl h-full min-h-0 mx-auto flex flex-col gap-3 py-3">
+                        <div id="game-player-panel" class="flex-1 min-h-0 w-full p-3 rounded-lg bg-[#4a2c2a] border-2 border-[#e5a938] text-[#f3e9d2] shadow-md flex flex-col">
                             <h3 class="font-bold text-center mb-2 font-title text-[#e5a938]">Jogadores</h3>
                             <div id="game-player-list" class="flex-1 min-h-0 space-y-2 overflow-y-auto pr-1"></div>
                         </div>
-                        <div class="min-w-0">
-                            <div id="history-messages" class="flex flex-col items-center justify-start"></div>
+                        <div class="flex-1 min-h-0 min-w-0 overflow-y-auto">
+                            <div id="history-messages" class="h-full min-h-0 flex flex-col items-center justify-center"></div>
                         </div>
-                        <div id="play-turn-btn-container" class="hidden flex w-full flex-col items-center justify-center gap-2 p-3 rounded-lg bg-[#4a2c2a] border-2 border-[#e5a938] text-center">
+                        <div id="play-turn-btn-container" class="hidden flex flex-1 min-h-0 w-full flex-col items-center justify-center gap-2 p-3 rounded-lg bg-[#4a2c2a] border-2 border-[#e5a938] text-center overflow-y-auto">
                             <button id="play-turn-btn" type="button" class="bg-[#e5a938] text-[#4a2c2a] font-bold py-3.5 px-14 rounded-xl shadow-xl border-b-4 border-[#c08e2a] transition-transform transform hover:scale-105 font-title text-2xl">
                                 Jogar
                             </button>
@@ -1251,6 +1258,7 @@
             const isSpectator = !myPlayerState || myPlayerState.diceCount <= 0;
             const currentPhase = roundInfo?.phase;
             bottomPanel.classList.toggle('hidden', isSpectator);
+            historyContainer.classList.toggle('has-bottom-panel', !isSpectator);
 
             if (currentPhase === 'challenged' || currentPhase === 'exact_bid') {
                 const actionTakerName = presences[roundInfo.actionTaker]?.[0]?.name || 'Jogador';
@@ -1312,7 +1320,7 @@
             lastRenderedBidCount = bids.length;
 
             const currentMove = document.createElement('div');
-            currentMove.className = `w-full max-w-md p-4 rounded-lg bg-white shadow-sm border-2 border-[#e5a938] text-[#4a2c2a] text-center${isNewBid ? ' animate-bid-drop-in' : ''}`;
+            currentMove.className = `w-full max-w-md h-full min-h-0 flex flex-col justify-center overflow-y-auto p-4 rounded-lg bg-white shadow-sm border-2 border-[#e5a938] text-[#4a2c2a] text-center${isNewBid ? ' animate-bid-drop-in' : ''}`;
 
             const roundPhase = gameState?.roundInfo?.phase;
             if (roundPhase === 'challenged' || roundPhase === 'exact_bid') {
