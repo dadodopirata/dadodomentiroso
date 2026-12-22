@@ -1629,15 +1629,9 @@
                 } else if (isSpectator) {
                     turnInfo.textContent = 'Você foi eliminado — assistindo à partida';
                     turnInfo.className = 'flex-1 text-center text-sm sm:text-lg font-bold truncate font-title text-[#e5a938]';
-                } else if (isMyTurn) {
-                    turnInfo.textContent = 'É a sua vez';
-                    turnInfo.className = 'flex-1 text-center text-lg sm:text-2xl font-bold truncate font-title text-[#e5a938]';
-                } else if (currentPlayer) {
-                    const currentTurnName = participantName(currentPlayer);
-                    turnInfo.textContent = `É a vez de ${currentTurnName}`;
-                    turnInfo.className = 'flex-1 text-center text-lg sm:text-2xl font-bold truncate font-title text-[#f3e9d2]';
                 } else {
                     turnInfo.textContent = '';
+                    turnInfo.className = 'flex-1 text-center';
                 }
             }
             playTurnBtnContainer.classList.toggle('hidden', !isMyTurn && !showSpectatorMessage);
