@@ -421,9 +421,10 @@
                 <h2 id="room-code-title" class="text-3xl text-center mb-4 font-title text-[#e5a938]">Código da Sala:</h2>
                 <p id="room-code-display" class="break-all text-3xl sm:text-4xl leading-tight font-mono font-bold text-center text-[#4a2c2a] bg-[#f3e9d2] rounded-lg py-4 mb-6 border-4 border-[#4a2c2a]"></p>
 
+                <h3 class="text-xl font-bold text-center text-[#e5a938] mb-2">Compartilhar endereço</h3>
                 <div class="mb-6 flex flex-col gap-3 sm:flex-row">
-                    <button id="share-site-qr-btn" type="button" class="flex-1 rounded-lg bg-[#003366] px-4 py-3 font-bold text-white shadow-md">Compartilhar site com QR Code</button>
-                    <button id="share-site-whatsapp-btn" type="button" class="flex-1 rounded-lg bg-green-700 px-4 py-3 font-bold text-white shadow-md">Enviar por WhatsApp</button>
+                    <button id="share-site-qr-btn" type="button" class="flex-1 rounded-lg bg-[#003366] px-4 py-3 font-bold text-white shadow-md">QR Code</button>
+                    <button id="share-site-whatsapp-btn" type="button" class="flex-1 rounded-lg bg-green-700 px-4 py-3 font-bold text-white shadow-md">WhatsApp</button>
                 </div>
 
                 <h3 id="participants-title" class="text-2xl font-bold text-[#e5a938] mb-3">Quem está na sala:</h3>
@@ -1438,7 +1439,7 @@
                 const btn = document.createElement('button');
                 btn.id = 'game-action-btn';
                 btn.textContent = 'Iniciar Jogo';
-                btn.className = 'w-full font-bold py-2 px-4 rounded-lg transition duration-300 bg-green-700 text-white hover:bg-green-800 border-b-4 border-green-900';
+                btn.className = 'w-full font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 bg-green-700 text-white hover:bg-green-800 shadow-md border-b-4 border-green-900';
                 btn.addEventListener('click', handleGameAction);
                 if (Object.keys(presences).length < 2) {
                     btn.disabled = true;
