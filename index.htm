@@ -826,12 +826,14 @@
         function renderRoomUI() {
             if (!currentRoom || !currentUser) return;
             const isHost = currentUser.id === currentRoom.creator_id;
-            const showLobby = !gameStarted && !gameState?.gameWinner;
+            const showLobby = !gameStarted && !gameState?.gameWinner && !gameState?.roomClosed;
+            const currentPlayerState = gameState?.players?.[currentUser.id];
+            const isGameEnded = Boolean(gameState?.gameWinner || gameState?.roomClosed);
             setRoomViewMode(!showLobby);
 
             lobbyWaitContent.classList.toggle('hidden', !showLobby);
             gameView.classList.toggle('hidden', showLobby);
-            settingsBtn.classList.toggle('hidden', showLobby);
+            settingsBtn.classList.toggle('hidden', showLobby || isGameEnded);
 
             const gameControlsContainer = document.getElementById('game-controls');
             gameControlsContainer.innerHTML = '';
@@ -1085,14 +1087,16 @@
                 const remaining = Object.values(players).filter(p => p.diceCount > 0).length;
                 const isHost = currentUser.id === currentRoom?.creator_id;
                 const isGameOver = remaining < 2;
-                document.getElementById('close-round-result-btn').classList.toggle('hidden', isGameOver);
-                document.getElementById('end-game-buttons').classList.toggle('hidden', !isGameOver);
+                const closeResultBtn = document.getElementById('close-round-result-btn');
+                closeResultBtn.classList.remove('hidden');
+                closeResultBtn.textContent = isGameOver ? 'Ver histórico' : 'Fechar';
+                document.getElementById('end-game-buttons').classList.add('hidden');
                 document.getElementById('final-back-to-lobby-btn').classList.toggle('hidden', !isGameOver || !isHost);
                 document.getElementById('final-leave-room-btn').classList.toggle('hidden', !isGameOver || isHost);
                 document.getElementById('round-result-title').textContent = isGameOver ? 'Fim de Jogo!' : 'Resultado da Rodada';
                 roundResultOverlay.classList.remove('hidden');
                 setTimeout(() => roundResultOverlay.classList.remove('opacity-0'), 100);
-                return;
+                if (!isGameOver) return;
             }
 
             historyMessages.replaceChildren();
@@ -1129,9 +1133,19 @@
                         disconnected: `${roomEvent.playerName} perdeu a conexão e tem 3 minutos para voltar.`,
                         timed_out: `${roomEvent.playerName} não voltou em 3 minutos e foi removido da partida.`,
                         host_changed: `${roomEvent.playerName} agora é o anfitrião.`,
+                        game_ended: `O jogo se encerrou. ${roomEvent.playerName} venceu.`,
                         closed: roomEvent.playerName
                     };
                     eventMessage.textContent = messages[roomEvent.action] || `${roomEvent.playerName}: ${roomEvent.action}.`;
+                    if (roomEvent.action === 'closed' || roomEvent.action === 'game_ended') {
+                        const leaveButton = document.createElement('button');
+                        leaveButton.type = 'button';
+                        leaveButton.className = 'mt-3 bg-green-700 hover:bg-green-800 text-white font-bold py-2 px-5 rounded-lg border-b-4 border-green-900';
+                        leaveButton.textContent = 'Sair da sala';
+                        leaveButton.addEventListener('click', () => leaveRoom(true));
+                        eventMessage.appendChild(document.createElement('br'));
+                        eventMessage.appendChild(leaveButton);
+                    }
                     historyMessages.appendChild(eventMessage);
                     return;
                 }
@@ -1202,9 +1216,12 @@
                 });
             }
 
-            const isMyTurn = currentUser.id === currentPlayer;
+            const isMyTurn = !isSpectator && !gameState.gameWinner && !gameState.roomClosed && currentUser.id === currentPlayer;
             if (turnInfo) {
-                if (isSpectator) {
+                if (gameState.gameWinner || gameState.roomClosed) {
+                    turnInfo.textContent = 'Jogo encerrado';
+                    turnInfo.className = 'flex-1 text-center text-sm sm:text-lg font-bold truncate font-title text-[#e5a938]';
+                } else if (isSpectator) {
                     turnInfo.textContent = 'Você foi eliminado — assistindo à partida';
                     turnInfo.className = 'flex-1 text-center text-sm sm:text-lg font-bold truncate font-title text-[#e5a938]';
                 } else if (isMyTurn) {
@@ -1308,8 +1325,9 @@
 
                         const remaining = Object.keys(updatedPlayers).filter(id => updatedPlayers[id].diceCount > 0);
                         const onlyHostRemains = remaining.length === 1 && remaining[0] === currentRoom?.creator_id;
-                        if (remaining.length === 1 && !onlyHostRemains) {
-                            const winnerName = presences[remaining[0]]?.[0]?.name || 'O Vencedor';
+                        const winnerId = remaining.length === 1 ? remaining[0] : null;
+                        if (winnerId) {
+                            const winnerName = presences[winnerId]?.[0]?.name || 'O Vencedor';
                             roundMessage += `<br><br><strong class="text-amber-400 text-xl">${escapeHtml(winnerName.toUpperCase())} É O VENCEDOR!</strong>`;
                             roundSummary += ` ${winnerName} venceu a partida!`;
                         }
@@ -1317,14 +1335,33 @@
                         let revealedState = {
                             ...gameState,
                             players: updatedPlayers,
+                            gameWinner: winnerId || gameState.gameWinner,
                             roundInfo: { ...roundInfo, phase: 'reveal', loser, losers, actualQuantity, message: roundMessage, roundSummary }
                         };
+                        if (winnerId) {
+                            const endedAt = Date.now();
+                            revealedState = {
+                                ...revealedState,
+                                roundResults: [
+                                    ...(Array.isArray(revealedState.roundResults) ? revealedState.roundResults : []),
+                                    { round: gameState.round, summary: roundSummary, createdAt: endedAt }
+                                ],
+                                bidHistory: [
+                                    ...(Array.isArray(revealedState.bidHistory) ? revealedState.bidHistory : []),
+                                    { type: 'status', message: roundSummary, createdAt: endedAt }
+                                ]
+                            };
+                        }
                         if (onlyHostRemains) {
                             revealedState = closeRoomForInsufficientPlayers(revealedState);
-                            roundMessage += '<br><br>A sala foi encerrada: restou apenas o anfitrião e não há jogadores suficientes.';
-                            revealedState.roundInfo.message = roundMessage;
+                        } else if (winnerId) {
+                            revealedState = addRoomEventToState(revealedState, 'game_ended', winnerId, presences[winnerId]?.[0]?.name || 'O Vencedor');
                         }
-                        await updateAndBroadcastGameState(revealedState, !revealedState.roomClosed, onlyHostRemains ? 'room_closed' : 'round_reveal');
+                        await updateAndBroadcastGameState(
+                            revealedState,
+                            !revealedState.roomClosed && !revealedState.gameWinner,
+                            winnerId ? 'winner_declared' : 'round_reveal'
+                        );
                     }, 2200);
                 }
 
@@ -1353,7 +1390,20 @@
                     }
                 }
                 if (turnOrderNext.length < 2) {
-                    await updateAndBroadcastGameState({ ...gameState, players: playersNext, gameWinner: turnOrderNext[0] || null }, false, 'winner_declared');
+                    let endedState = {
+                        ...gameState,
+                        players: playersNext,
+                        gameWinner: turnOrderNext[0] || null
+                    };
+                    if (endedState.gameWinner) {
+                        endedState = addRoomEventToState(
+                            endedState,
+                            'game_ended',
+                            endedState.gameWinner,
+                            participantName(endedState.gameWinner)
+                        );
+                    }
+                    await updateAndBroadcastGameState(endedState, false, 'winner_declared');
                     return;
                 }
                 const nextPlayerId = turnOrderNext.includes(gameState.roundInfo.loser) ? gameState.roundInfo.loser : turnOrderNext[0];
@@ -1457,9 +1507,16 @@
         function closeRoomForInsufficientPlayers(state) {
             const activePlayers = state.turnOrder.filter(id => state.players[id]?.diceCount > 0);
             if (activePlayers.length > 1) return state;
-            const message = 'A sala foi encerrada automaticamente por falta de jogadores. É necessário ter pelo menos dois jogadores para continuar.';
+            const lastPlayerId = activePlayers[0];
+            const isOnlyHost = lastPlayerId && lastPlayerId === currentRoom?.creator_id;
+            const message = isOnlyHost
+                ? 'O jogo se encerrou: restou somente o anfitrião. Você pode sair da sala pelo botão abaixo.'
+                : activePlayers.length === 1
+                    ? `O jogo se encerrou: restou somente ${participantName(lastPlayerId)}. Você pode sair da sala pelo botão abaixo.`
+                    : 'O jogo se encerrou automaticamente por falta de jogadores. Você pode sair da sala pelo botão abaixo.';
             const closedState = {
                 ...state,
+                gameWinner: state.gameWinner || lastPlayerId || null,
                 roomClosed: { reason: 'insufficient_players', message }
             };
             return addRoomEventToState(closedState, 'closed', null, message);
@@ -1474,9 +1531,7 @@
             await updateAndBroadcastGameState(nextState, !nextState.roomClosed, nextState.roomClosed ? 'room_closed' : 'player_left');
 
             if (nextState.roomClosed) {
-                clearActiveRoomSession();
-                document.getElementById('room-closed-message').textContent = nextState.roomClosed.message;
-                document.getElementById('room-closed-overlay').classList.remove('hidden');
+                showRoomClosed();
             }
         }
 
@@ -1610,6 +1665,10 @@
 
         function showRoomClosed() {
             if (!gameState?.roomClosed) return;
+            if (gameState.roomClosed.reason === 'insufficient_players') {
+                document.getElementById('room-closed-overlay').classList.add('hidden');
+                return;
+            }
             clearActiveRoomSession();
             document.getElementById('room-closed-message').textContent = gameState.roomClosed.message;
             document.getElementById('room-closed-overlay').classList.remove('hidden');
@@ -2423,8 +2482,17 @@
             bidQuantityDisplay.textContent = currentBidInput.quantity;
             bidFaceDisplay.innerHTML = `<svg class="w-10 h-10"><use href="#dice-${currentBidInput.face}"></use></svg>`;
         }
+        function canCurrentPlayerAct() {
+            return Boolean(
+                gameState &&
+                !gameState.gameWinner &&
+                !gameState.roomClosed &&
+                gameState.players?.[currentUser?.id]?.diceCount > 0 &&
+                currentUser?.id === gameState.currentPlayer
+            );
+        }
         playTurnBtn.addEventListener('click', () => {
-            if (!gameState || currentUser?.id !== gameState.currentPlayer) return;
+            if (!canCurrentPlayerAct()) return;
             actionModalOverlay.classList.remove('hidden');
         });
         closeActionModalBtn.addEventListener('click', () => {
@@ -2444,7 +2512,7 @@
         increaseFaceBtn.addEventListener('click', () => { currentBidInput.face = currentBidInput.face < 6 ? currentBidInput.face + 1 : 1; updateBidUI(); });
 
         bidBtn.addEventListener('click', async () => {
-            if (!gameState || currentUser.id !== gameState.currentPlayer) return;
+            if (!canCurrentPlayerAct()) return;
             const { quantity, face } = currentBidInput;
             const cb = gameState.currentBid;
             if (cb && (quantity < cb.quantity || (quantity === cb.quantity && face <= cb.face))) {
@@ -2471,7 +2539,7 @@
         });
 
         challengeBtn.addEventListener('click', async () => {
-            if (!gameState || currentUser.id !== gameState.currentPlayer || !gameState.currentBid) return;
+            if (!canCurrentPlayerAct() || !gameState.currentBid) return;
             actionModalOverlay.classList.add('hidden');
             await updateAndBroadcastGameState({
                 ...gameState,
@@ -2480,7 +2548,7 @@
         });
 
         exactBtn.addEventListener('click', async () => {
-            if (!gameState || currentUser.id !== gameState.currentPlayer || !gameState.currentBid) return;
+            if (!canCurrentPlayerAct() || !gameState.currentBid) return;
             actionModalOverlay.classList.add('hidden');
             await updateAndBroadcastGameState({
                 ...gameState,
@@ -2499,7 +2567,10 @@
                 li.textContent = presences[id]?.[0]?.name || 'Jogador';
                 modalParticipantsList.appendChild(li);
             });
-            modalHostControls.classList.toggle('hidden', currentUser?.id !== currentRoom?.creator_id || !gameStarted);
+            const currentPlayerState = gameState?.players?.[currentUser?.id];
+            const canUseHostControls = currentUser?.id === currentRoom?.creator_id &&
+                gameStarted && currentPlayerState?.diceCount > 0 && !gameState?.gameWinner && !gameState?.roomClosed;
+            modalHostControls.classList.toggle('hidden', !canUseHostControls);
             document.getElementById('modal-round-info').classList.toggle('hidden', !gameStarted);
             if (gameState) document.getElementById('modal-round-number').textContent = gameState.round;
         }
