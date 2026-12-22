@@ -60,7 +60,10 @@
         #round-result-overlay {
             height: 100vh;
             height: 100dvh;
-            padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1.5rem);
+            padding: 0;
+        }
+        #round-result-panel {
+            padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
         }
         #main-container.game-viewport {
             height: 100vh;
@@ -480,8 +483,8 @@
                     </div>
                 </div>
 
-                <div id="round-result-overlay" class="fixed inset-0 w-screen h-screen bg-[#3d2323] bg-opacity-95 flex flex-col items-center justify-center hidden p-1 sm:p-2 z-[80] text-[#f3e9d2] opacity-0 transition-opacity duration-700 ease-in">
-                    <div class="bg-[#4a2c2a] p-3 sm:p-5 md:p-8 rounded-xl sm:rounded-2xl shadow-2xl w-full h-full max-w-none min-h-0 text-center flex flex-col items-center overflow-hidden">
+                <div id="round-result-overlay" class="fixed inset-0 w-screen h-screen bg-[#3d2323] bg-opacity-95 flex flex-col items-center justify-center hidden z-[80] text-[#f3e9d2] opacity-0 transition-opacity duration-700 ease-in">
+                    <div id="round-result-panel" class="bg-[#4a2c2a] p-3 sm:p-5 md:p-8 shadow-2xl w-full h-full max-w-none min-h-0 text-center flex flex-col items-center overflow-hidden">
                         <h2 id="round-result-title" class="text-2xl sm:text-4xl font-extrabold text-[#e5a938] mb-2 font-title shrink-0">Resultado da Rodada</h2>
                         <p id="round-result-message" class="text-base sm:text-lg mb-3 sm:mb-4 break-words shrink-0"></p>
                         <div id="all-dice-reveal" class="flex-1 min-h-0 mb-3 p-2 sm:p-4 rounded-lg bg-[#3d2323] overflow-y-auto w-full space-y-3"></div>
