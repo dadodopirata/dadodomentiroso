@@ -1142,19 +1142,10 @@
             outline.setAttribute('width', '19');
             outline.setAttribute('height', '19');
             outline.setAttribute('rx', '4');
-            outline.setAttribute('fill', 'none');
+            outline.setAttribute('fill', '#fff');
             outline.setAttribute('stroke', '#fff');
             outline.setAttribute('stroke-width', '2');
             icon.appendChild(outline);
-
-            [[7, 7], [17, 7], [12, 12], [7, 17], [17, 17]].forEach(([x, y]) => {
-                const pip = document.createElementNS(namespace, 'circle');
-                pip.setAttribute('cx', String(x));
-                pip.setAttribute('cy', String(y));
-                pip.setAttribute('r', '1.4');
-                pip.setAttribute('fill', '#fff');
-                icon.appendChild(pip);
-            });
             return icon;
         }
         function renderProfileAvatarPreview(value) {
