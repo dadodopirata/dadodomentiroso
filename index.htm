@@ -309,14 +309,27 @@
 
         <!-- Lobby -->
         <div id="lobby-view" class="app-view hidden text-[#4a2c2a] max-w-md mx-auto">
-            <button id="create-room-btn" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mb-6 border-b-4 border-[#001a33]">
-                Criar Nova Sala
+            <form id="create-room-form" class="mb-4">
+                <label for="create-room-code-input" class="block text-sm font-bold mb-2">Criar sala com um número</label>
+                <div class="flex">
+                    <input type="text" id="create-room-code-input" required inputmode="numeric" pattern="[0-9]+" class="flex-1 min-w-0 px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-l-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Digite o número da sala">
+                    <button type="submit" class="bg-[#003366] text-white font-bold py-2 px-4 rounded-r-lg border-2 border-[#003366]">Criar sala</button>
+                </div>
+            </form>
+
+            <div class="flex items-center gap-3 mb-4 text-sm font-bold">
+                <span class="h-px flex-1 bg-[#4a2c2a] opacity-40"></span>
+                <span>ou</span>
+                <span class="h-px flex-1 bg-[#4a2c2a] opacity-40"></span>
+            </div>
+            <button id="generate-room-btn" type="button" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mb-6 border-b-4 border-[#001a33]">
+                Gerar sala
             </button>
 
             <form id="join-room-form">
-                <label for="room-code-input" class="block text-sm font-bold mb-2">Entrar em uma Sala</label>
+                <label for="room-code-input" class="block text-sm font-bold mb-2">Entrar em uma sala existente</label>
                 <div class="flex">
-                    <input type="text" id="room-code-input" required inputmode="numeric" maxlength="6" pattern="[0-9]{6}" class="flex-1 px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-l-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Digite o código">
+                    <input type="text" id="room-code-input" required inputmode="numeric" pattern="[0-9]+" class="flex-1 min-w-0 px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-l-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Digite o número da sala">
                     <button type="submit" class="bg-green-700 hover:bg-green-800 text-white font-bold py-2 px-4 rounded-r-lg transition-transform transform hover:scale-105 border-b-4 border-t-2 border-r-2 border-green-900">Entrar</button>
                 </div>
             </form>
@@ -832,9 +845,11 @@
         const effectsVolumeInput = document.getElementById('effects-volume');
         const effectsVolumeValue = document.getElementById('effects-volume-value');
         const effectsMutedToggle = document.getElementById('effects-muted-toggle');
+        const createRoomForm = document.getElementById('create-room-form');
+        const createRoomCodeInput = document.getElementById('create-room-code-input');
         const joinRoomForm = document.getElementById('join-room-form');
         const lobbyMessage = document.getElementById('lobby-message');
-        const createRoomBtn = document.getElementById('create-room-btn');
+        const generateRoomBtn = document.getElementById('generate-room-btn');
         const botCountSelect = document.getElementById('bot-count-select');
         const startBotGameBtn = document.getElementById('start-bot-game-btn');
         const logoContainer = document.getElementById('logo-container');
@@ -955,7 +970,15 @@
             selectedModeView = viewId;
             showView(currentUser ? viewId : 'auth-view');
         }
-        function generateRoomCode() { return Math.floor(Math.random() * 900000 + 100000).toString(); }
+        function normalizeRoomCode(value) {
+            const code = String(value).trim();
+            if (!/^\d+$/.test(code)) return null;
+            return code.replace(/^0+(?=\d)/, '');
+        }
+
+        function isRoomNumberOccupied(error) {
+            return error?.type === 'unavailable-id';
+        }
 
         function saveActiveRoomSession() {
             if (!currentUser || !currentRoom || isBotGame) return;
@@ -986,7 +1009,8 @@
             if (!rawSession) return null;
             try {
                 const session = JSON.parse(rawSession);
-                return session?.playerId === currentUser?.id && /^\d{6}$/.test(session.roomCode) ? session : null;
+                return session?.playerId === currentUser?.id &&
+                    typeof session.roomCode === 'string' && /^\d+$/.test(session.roomCode) ? session : null;
             } catch (error) {
                 console.error('Não foi possível recuperar a sala anterior.', error);
                 localStorage.removeItem('active-room-session');
@@ -2881,23 +2905,73 @@
             }
         });
 
-        createRoomBtn.addEventListener('click', async () => {
+        async function createRoomWithCode(code) {
+            await leaveRoomRealtime();
+            clearActiveRoomSession();
+            resetHostLossState();
+            isBotGame = false;
+            botIds = [];
+            gameStarted = false;
+            gameState = null;
+            presences = {};
+            roomEventHistory = [];
+            roomRoster = { [currentUser.id]: currentUser.user_metadata.name };
+            roomDisconnectedPlayers = {};
+            roomRemovedPlayerIds = [];
+            currentRoom = { room_code: code, creator_id: currentUser.id };
+            roomCodeDisplay.textContent = code;
+            try {
+                await connectToRoomChannel(code);
+            } catch (error) {
+                currentRoom = null;
+                roomCodeDisplay.textContent = '';
+                throw error;
+            }
+            saveActiveRoomSession();
+            showView('room-view');
+            renderRoomUI();
+        }
+
+        createRoomForm.addEventListener('submit', async e => {
+            e.preventDefault();
+            if (!currentUser) return;
+            const code = normalizeRoomCode(createRoomCodeInput.value);
+            if (code === null) {
+                showLobbyMessage('Digite um número de sala válido.');
+                return;
+            }
+            toggleLoading(true);
+            try {
+                await createRoomWithCode(code);
+            } catch (error) {
+                if (isRoomNumberOccupied(error)) {
+                    showLobbyMessage(`O número ${code} já está ocupado. Escolha outro número ou entre na sala existente.`);
+                } else {
+                    console.error('Não foi possível criar a sala.', error);
+                    showLobbyMessage('Não foi possível criar a sala. Verifique sua conexão e tente novamente.');
+                }
+            } finally {
+                toggleLoading(false);
+            }
+        });
+
+        generateRoomBtn.addEventListener('click', async () => {
             if (!currentUser) return;
             toggleLoading(true);
             try {
-                resetHostLossState();
-                isBotGame = false; botIds = [];
-                roomEventHistory = [];
-                roomRoster = { [currentUser.id]: currentUser.user_metadata.name };
-                roomDisconnectedPlayers = {};
-                roomRemovedPlayerIds = [];
-                const code = generateRoomCode();
-                currentRoom = { room_code: code, creator_id: currentUser.id };
-                roomCodeDisplay.textContent = code;
-                saveActiveRoomSession();
-                await connectToRoomChannel(code);
-                showView('room-view');
-                renderRoomUI();
+                for (let candidate = 0n; ; candidate += 1n) {
+                    const code = candidate.toString();
+                    showLobbyMessage(`Verificando o número ${code}...`, false);
+                    try {
+                        await createRoomWithCode(code);
+                        return;
+                    } catch (error) {
+                        if (!isRoomNumberOccupied(error)) throw error;
+                    }
+                }
+            } catch (error) {
+                console.error('Não foi possível gerar uma sala.', error);
+                showLobbyMessage('Não foi possível gerar uma sala. Verifique sua conexão e tente novamente.');
             } finally {
                 toggleLoading(false);
             }
@@ -2905,8 +2979,11 @@
 
         joinRoomForm.addEventListener('submit', async e => {
             e.preventDefault();
-            const code = roomCodeInput.value.trim();
-            if (!code) return;
+            const code = normalizeRoomCode(roomCodeInput.value);
+            if (code === null) {
+                showLobbyMessage('Digite um número de sala válido.');
+                return;
+            }
             toggleLoading(true);
             try {
                 resetHostLossState();
