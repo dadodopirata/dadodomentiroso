@@ -1318,7 +1318,7 @@
 
             if (roundPhase !== 'challenged' && roundPhase !== 'exact_bid' && roundPhase !== 'reveal' && currentPlayer) {
                 const turnName = document.createElement('p');
-                turnName.className = 'mt-3 pt-3 border-t border-[#d8c7a6] text-base sm:text-lg font-bold';
+                turnName.className = 'mt-2 text-base sm:text-lg font-bold';
                 turnName.textContent = currentUser.id === currentPlayer
                     ? 'É a sua vez'
                     : `É a vez de ${participantName(currentPlayer)}`;
