@@ -1309,6 +1309,13 @@
                 gameState?.disconnectedPlayers?.[id]
             );
         }
+        function isActiveRegisteredPlayer(state, playerId, removedPlayerIds = roomRemovedPlayerIds) {
+            return Boolean(
+                state?.registeredPlayerIds?.includes(playerId) &&
+                state.players?.[playerId]?.diceCount > 0 &&
+                !removedPlayerIds.includes(playerId)
+            );
+        }
         function escapeHtml(value) {
             return String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
         }
@@ -2262,7 +2269,12 @@
         }
 
         async function resumeActiveRoom(session) {
-            if (session.gameStarted || session.gameState) {
+            const canResumeStartedGame = !session.isHost &&
+                session.playerId === currentUser?.id &&
+                isActiveRegisteredPlayer(session.gameState, currentUser.id, session.roomRemovedPlayerIds || []) &&
+                !session.gameState?.gameWinner &&
+                !session.gameState?.roomClosed;
+            if ((session.gameStarted || session.gameState) && !canResumeStartedGame) {
                 clearActiveRoomSession();
                 showView('initial-view');
                 showToast('A partida já começou. Não é possível retornar a esta sala.');
@@ -2746,10 +2758,11 @@
                                         const matchAlreadyStarted = Boolean(gameStarted || gameState?.registeredPlayerIds?.length || gameState?.gameWinner);
                                         const disconnectedEntry = gameState?.disconnectedPlayers?.[playerId] || roomDisconnectedPlayers[playerId];
                                         const graceExpired = disconnectedEntry && disconnectedEntry.expiresAt <= Date.now();
+                                        const isReturningActivePlayer = isActiveRegisteredPlayer(gameState, playerId) && !graceExpired;
                                         if (typeof playerId !== 'string' || typeof playerName !== 'string' ||
                                             gameState?.roomClosed ||
                                             roomRemovedPlayerIds.includes(playerId) ||
-                                            matchAlreadyStarted) {
+                                            (matchAlreadyStarted && !isReturningActivePlayer)) {
                                             if (graceExpired) removePlayerFromGame(playerId, playerName || disconnectedEntry.playerName, 'timed_out');
                                             conn.send({
                                                 event: 'join_rejected',
@@ -2759,11 +2772,11 @@
                                                         ? 'Esta sala foi encerrada.'
                                                         : roomRemovedPlayerIds.includes(playerId)
                                                             ? 'Você saiu desta sala e não pode retornar.'
-                                                            : matchAlreadyStarted
-                                                                ? 'A partida já começou. Não é possível retornar a esta sala.'
                                                             : graceExpired
-                                                            ? 'O prazo de 3 minutos para retornar terminou.'
-                                                            : 'Não foi possível entrar nesta sala.'
+                                                                ? 'O prazo de 3 minutos para retornar terminou.'
+                                                                : matchAlreadyStarted
+                                                                    ? 'A partida já começou. Não é possível entrar nesta sala.'
+                                                                    : 'Não foi possível entrar nesta sala.'
                                                 }
                                             });
                                             conn.close();
