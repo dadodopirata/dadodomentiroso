@@ -764,7 +764,9 @@
                 roundResults: [],
                 notificationHistory: [{
                     message: 'Rodada 1 começou!',
-                    createdAt: Date.now()
+                    createdAt: Date.now(),
+                    round: 1,
+                    type: 'round-start'
                 }],
                 roomEvents: [...roomEventHistory],
                 disconnectedPlayers: {},
@@ -966,14 +968,29 @@
         }
 
         let toastTimeout;
-        function addNotificationToState(state, message) {
+        function nextNotificationTimestamp(state) {
+            const history = Array.isArray(state.notificationHistory) ? state.notificationHistory : [];
+            const lastTimestamp = history.reduce(
+                (latest, item) => Math.max(latest, Number(item.createdAt) || 0),
+                0
+            );
+            return Math.max(Date.now(), lastTimestamp + 1);
+        }
+
+        function addNotificationToState(state, message, type = 'event') {
             if (!message) return state;
+            const notificationHistory = Array.isArray(state.notificationHistory) ? state.notificationHistory : [];
             return {
                 ...state,
                 notificationHistory: [
-                    ...(Array.isArray(state.notificationHistory) ? state.notificationHistory : []),
-                    { message, createdAt: Date.now() }
-                ].slice(-20)
+                    ...notificationHistory,
+                    {
+                        message,
+                        createdAt: nextNotificationTimestamp(state),
+                        round: state.round,
+                        type
+                    }
+                ]
             };
         }
 
@@ -993,30 +1010,53 @@
         function renderNotifications() {
             if (!notificationsList) return;
             const entries = [];
+            const notificationHistory = Array.isArray(gameState?.notificationHistory)
+                ? gameState.notificationHistory
+                : [];
 
-            (gameState?.notificationHistory || []).forEach(item => {
-                entries.push({ message: item.message, createdAt: item.createdAt || 0 });
+            notificationHistory.forEach(item => {
+                entries.push({
+                    message: item.message,
+                    createdAt: item.createdAt || 0,
+                    round: item.round,
+                    type: item.type
+                });
             });
             (gameState?.roomEvents || roomEventHistory || []).forEach(event => {
                 const message = roomEventMessage(event);
-                if (message) entries.push({ message, createdAt: event.createdAt || 0 });
+                if (message) entries.push({ message, createdAt: event.createdAt || 0, type: 'room-event' });
             });
             (gameState?.bidHistory || []).forEach(bid => {
+                let message = '';
                 if (bid.type === 'bid') {
                     const name = presences[bid.playerId]?.[0]?.name || bid.playerName || 'Jogador';
-                    entries.push({
-                        message: `${name} apostou ${bid.quantity} x na face ${bid.face}.`,
-                        createdAt: bid.createdAt || 0
-                    });
+                    message = `${name} apostou ${bid.quantity} x na face ${bid.face}.`;
                 } else if (bid.type === 'status' && bid.message) {
-                    entries.push({ message: bid.message, createdAt: bid.createdAt || 0 });
+                    message = bid.message;
+                }
+                const createdAt = bid.createdAt || 0;
+                const alreadyRecorded = notificationHistory.some(item =>
+                    item.message === message &&
+                    Math.abs((Number(item.createdAt) || 0) - createdAt) < 5000
+                );
+                if (message && !alreadyRecorded) {
+                    entries.push({ message, createdAt, type: /^Rodada \d+ começou!$/.test(message) ? 'round-start' : 'event' });
                 }
             });
             (gameState?.roundResults || []).forEach(result => {
-                entries.push({
-                    message: `Rodada ${result.round}: ${result.summary}`,
-                    createdAt: result.createdAt || 0
-                });
+                const alreadyRecorded = notificationHistory.some(item =>
+                    (item.type === 'round-summary' && item.round === result.round) ||
+                    (item.message === result.summary &&
+                        Math.abs((Number(item.createdAt) || 0) - (result.createdAt || 0)) < 5000)
+                );
+                if (!alreadyRecorded) {
+                    entries.push({
+                        message: `Rodada ${result.round}: ${result.summary}`,
+                        createdAt: result.createdAt || 0,
+                        round: result.round,
+                        type: 'round-summary'
+                    });
+                }
             });
 
             const unique = [];
@@ -1025,10 +1065,13 @@
                 const key = `${entry.createdAt}|${entry.message}`;
                 if (!seen.has(key)) {
                     seen.add(key);
-                    unique.push(entry);
+                    unique.push({ ...entry, order: unique.length });
                 }
             });
-            unique.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+            unique.sort((a, b) =>
+                (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0) ||
+                a.order - b.order
+            );
 
             notificationsList.replaceChildren();
             if (!unique.length) {
@@ -1042,8 +1085,21 @@
 
             unique.forEach(entry => {
                 const item = document.createElement('p');
-                item.className = 'rounded-lg bg-white border-2 border-[#c7b393] px-3 py-2 text-sm break-words';
-                item.textContent = entry.message;
+                const isRoundStart = entry.type === 'round-start' || /^Rodada \d+ começou!$/.test(entry.message);
+                item.className = isRoundStart
+                    ? 'rounded-lg bg-amber-100 border-2 border-[#e5a938] px-3 py-3 text-base break-words shadow-md text-[#4a2c2a]'
+                    : 'rounded-lg bg-white border-2 border-[#c7b393] px-3 py-2 text-sm break-words';
+                if (isRoundStart) {
+                    const label = document.createElement('span');
+                    label.className = 'block text-xs font-extrabold uppercase tracking-wide text-[#9a5d00]';
+                    label.textContent = 'Início da rodada';
+                    const message = document.createElement('span');
+                    message.className = 'mt-1 block font-bold';
+                    message.textContent = entry.message;
+                    item.append(label, message);
+                } else {
+                    item.textContent = entry.message;
+                }
                 notificationsList.appendChild(item);
             });
 
@@ -1749,7 +1805,7 @@
                         } else if (winnerId) {
                             revealedState = addRoomEventToState(revealedState, 'game_ended', winnerId, presences[winnerId]?.[0]?.name || 'O Vencedor');
                         }
-                        revealedState = addNotificationToState(revealedState, roundSummary);
+                        revealedState = addNotificationToState(revealedState, roundSummary, 'round-summary');
                         await updateAndBroadcastGameState(
                             revealedState,
                             !revealedState.roomClosed && !revealedState.gameWinner,
@@ -1800,6 +1856,9 @@
                     return;
                 }
                 const nextPlayerId = turnOrderNext.includes(gameState.roundInfo.loser) ? gameState.roundInfo.loser : turnOrderNext[0];
+                const nextRound = gameState.round + 1;
+                const roundStartedAt = nextNotificationTimestamp(gameState);
+                const roundStartedMessage = `Rodada ${nextRound} começou!`;
                 const nextState = {
                     ...gameState,
                     players: playersNext,
@@ -1814,18 +1873,23 @@
                         ...(gameState.roundInfo.roundSummary ? [{
                             round: gameState.round,
                             summary: gameState.roundInfo.roundSummary,
-                            createdAt: Date.now()
+                            createdAt: roundStartedAt
                         }] : [])
                     ],
-                    notificationHistory: [{
-                        message: `Rodada ${gameState.round + 1} começou!`,
-                        createdAt: Date.now()
-                    }],
+                    notificationHistory: [
+                        ...(Array.isArray(gameState.notificationHistory) ? gameState.notificationHistory : []),
+                        {
+                            message: roundStartedMessage,
+                            createdAt: roundStartedAt,
+                            round: nextRound,
+                            type: 'round-start'
+                        }
+                    ],
                     roundInfo: { phase: 'bidding', actionTaker: null, bidder: null, challenger: null, loser: null, losers: [], actualQuantity: 0, message: '', roundSummary: '' },
                     bidHistory: [{
                         type: 'status',
-                        message: `Rodada ${gameState.round + 1} começou!`,
-                        createdAt: Date.now()
+                        message: roundStartedMessage,
+                        createdAt: roundStartedAt
                     }]
                 };
                 for (const id in nextState.players) {
