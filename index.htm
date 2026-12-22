@@ -574,7 +574,7 @@
             </button>
             <div id="settings-room-view" class="hidden">
                 <h2 class="text-3xl font-bold text-center mb-4 font-title">Informação da Sala</h2>
-                <div class="mb-4">
+                <div id="modal-room-code-info" class="mb-4">
                     <p class="font-bold">Código da Sala:</p>
                     <p id="modal-room-code" class="text-2xl font-mono"></p>
                 </div>
@@ -1323,6 +1323,8 @@
             const isGameEnded = Boolean(gameState?.gameWinner || gameState?.roomClosed);
             setRoomViewMode(!showLobby);
 
+            document.getElementById('room-code-title').classList.toggle('hidden', isBotGame);
+            roomCodeDisplay.classList.toggle('hidden', isBotGame);
             lobbyWaitContent.classList.toggle('hidden', !showLobby);
             gameView.classList.toggle('hidden', showLobby);
             settingsBtn.classList.toggle('hidden', showLobby || isGameEnded);
@@ -3217,6 +3219,8 @@
         function populateRoomInfo() {
             modalRoomCode.textContent = currentRoom?.room_code || '';
             modalHostName.textContent = presences[currentRoom?.creator_id]?.[0]?.name || 'Anfitrião';
+            document.getElementById('modal-room-code-info').classList.toggle('hidden', isBotGame);
+            document.getElementById('modal-host-info').classList.toggle('hidden', isBotGame);
             modalParticipantsList.innerHTML = '';
             const participantIds = [...new Set([
                 ...Object.keys(roomRoster),
