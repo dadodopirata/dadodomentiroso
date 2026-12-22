@@ -1181,7 +1181,7 @@
         function setRoomViewMode(isGameView) {
             const mc = mainContainer.classList;
             const body = pageBody.classList;
-            logoContainer.classList.toggle('hidden', isGameView);
+            logoContainer.classList.add('hidden');
             if (isGameView) {
                 mc.remove('md:min-h-0', 'md:h-auto', 'md:max-w-4xl', 'p-4', 'md:p-10', 'md:border-4', 'md:rounded-lg', 'md:shadow-xl');
                 body.remove('md:items-center', 'md:justify-center');
