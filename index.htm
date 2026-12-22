@@ -1199,6 +1199,11 @@
         function createAvatarElement(playerId, sizeClass = 'h-9 w-9', displayName = participantName(playerId)) {
             const avatar = document.createElement('span');
             avatar.className = `${sizeClass} shrink-0 overflow-hidden rounded-full bg-[#e5a938] text-[#4a2c2a] flex items-center justify-center font-bold`;
+            if (botIds.includes(playerId)) {
+                avatar.setAttribute('aria-hidden', 'true');
+                avatar.innerHTML = '<svg viewBox="0 0 24 24" class="h-3/4 w-3/4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5V3m-2 0h4"/><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M2 11v5m20-5v5"/><circle cx="9" cy="12" r="1" fill="currentColor"/><circle cx="15" cy="12" r="1" fill="currentColor"/><path d="M9 16h6"/></svg>';
+                return avatar;
+            }
             const imageUrl = playerAvatar(playerId);
             if (imageUrl) {
                 const image = document.createElement('img');
