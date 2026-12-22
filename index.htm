@@ -3350,7 +3350,7 @@
         document.getElementById('back-to-main-menu-from-lobby-btn').addEventListener('click', () => showView('initial-view'));
         document.getElementById('back-to-main-menu-from-bot-btn').addEventListener('click', () => showView('initial-view'));
 
-        const savedName = localStorage.getItem('player-name');
+        const savedName = localStorage.getItem('player-name')?.trim() || '';
         if (savedName) playerNameInput.value = savedName;
         if (savedName) {
             currentUser = createPlayer(savedName);
