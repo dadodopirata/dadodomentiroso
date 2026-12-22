@@ -239,10 +239,10 @@
 
         <!-- View inicial -->
         <div id="initial-view" class="app-view hidden text-[#4a2c2a] max-w-md mx-auto flex flex-col gap-4">
-            <button id="play-multiplayer-btn" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-green-900">Contra Jogadores</button>
-            <button id="play-bots-btn" class="w-full bg-[#003366] hover:bg-[#004080] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33]">Contra o Computador</button>
-            <button id="initial-how-to-play-btn" class="w-full bg-[#4a2c2a] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#2c1a1a]">Como Jogar</button>
-            <button id="preferences-btn" class="w-full bg-[#6b4c3b] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#4a2c2a]">Preferências</button>
+            <button id="play-multiplayer-btn" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-4 rounded-lg shadow-md border-b-4 border-green-900">Contra Jogadores</button>
+            <button id="play-bots-btn" class="w-full bg-[#003366] hover:bg-[#004080] text-white font-bold py-3 px-4 rounded-lg shadow-md border-b-4 border-[#001a33]">Contra o Computador</button>
+            <button id="initial-how-to-play-btn" class="w-full bg-[#4a2c2a] text-white font-bold py-3 px-4 rounded-lg shadow-md border-b-4 border-[#2c1a1a]">Como Jogar</button>
+            <button id="preferences-btn" class="w-full bg-[#6b4c3b] text-white font-bold py-3 px-4 rounded-lg shadow-md border-b-4 border-[#4a2c2a]">Preferências</button>
         </div>
 
         <!-- Preferências -->
@@ -305,7 +305,7 @@
                         <p id="auth-profile-photo-status" class="mt-2 text-xs" role="status" aria-live="polite">Foto de perfil opcional.</p>
                     </div>
                 </div>
-                <button type="submit" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33] mt-4">Continuar</button>
+                <button type="submit" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg shadow-md border-b-4 border-[#001a33] mt-4">Continuar</button>
             </form>
         </div>
 
@@ -324,7 +324,7 @@
                 <span>ou</span>
                 <span class="h-px flex-1 bg-[#4a2c2a] opacity-40"></span>
             </div>
-            <button id="generate-room-btn" type="button" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mb-6 border-b-4 border-[#001a33]">
+            <button id="generate-room-btn" type="button" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg shadow-md mb-6 border-b-4 border-[#001a33]">
                 Gerar sala
             </button>
 
@@ -332,7 +332,7 @@
                 <label for="room-code-input" class="block text-sm font-bold mb-2">Entrar em uma sala existente</label>
                 <div class="flex">
                     <input type="text" id="room-code-input" required inputmode="numeric" pattern="[0-9]+" class="flex-1 min-w-0 px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-l-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Digite o número da sala">
-                    <button type="submit" class="bg-green-700 hover:bg-green-800 text-white font-bold py-2 px-4 rounded-r-lg transition-transform transform hover:scale-105 border-b-4 border-t-2 border-r-2 border-green-900">Entrar</button>
+                    <button type="submit" class="bg-green-700 hover:bg-green-800 text-white font-bold py-2 px-4 rounded-r-lg border-b-4 border-t-2 border-r-2 border-green-900">Entrar</button>
                 </div>
             </form>
 
@@ -366,7 +366,7 @@
                 <option value="19">19 Computadores</option>
                 <option value="20">20 Computadores</option>
             </select>
-            <button id="start-bot-game-btn" type="button" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-green-900 mt-4">
+            <button id="start-bot-game-btn" type="button" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-4 rounded-lg shadow-md border-b-4 border-green-900 mt-4">
                 Iniciar Jogo
             </button>
             <button id="back-to-main-menu-from-bot-btn" type="button" class="w-full bg-[#003366] hover:bg-[#004080] text-white font-bold py-2 px-4 rounded-lg mt-3">Voltar ao menu inicial</button>
@@ -414,7 +414,7 @@
                     <p>Quem perde todos os dados é eliminado. <strong>A última pessoa com dados restantes vence!</strong></p>
                 </section>
             </div>
-            <button id="back-to-lobby-from-how-to-play-btn" class="w-full bg-[#003366] hover:bg-[#004080] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mt-6 border-b-4 border-[#001a33]">Voltar ao menu inicial</button>
+            <button id="back-to-lobby-from-how-to-play-btn" class="w-full bg-[#003366] hover:bg-[#004080] text-white font-bold py-3 px-4 rounded-lg shadow-md mt-6 border-b-4 border-[#001a33]">Voltar ao menu inicial</button>
         </div>
 
         <!-- Sala / Jogo -->
@@ -433,7 +433,7 @@
                 <ul id="participants-list" class="list-none list-inside bg-[#4a2c2a] bg-opacity-50 p-4 rounded-lg min-h-[120px] space-y-2 border-2 border-[#e5a938]"></ul>
 
                 <div id="game-controls" class="mt-6"></div>
-                <button id="leave-room-btn" class="w-full bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mt-6 border-b-4 border-[#660000]">Sair da sala</button>
+                <button id="leave-room-btn" class="w-full bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-4 rounded-lg shadow-md mt-6 border-b-4 border-[#660000]">Sair da sala</button>
             </div>
 
             <div id="game-view" class="hidden h-full w-full relative bg-[#3d2323]">
@@ -466,7 +466,7 @@
                             <div id="history-messages" class="flex flex-col items-center justify-start"></div>
                         </div>
                         <div id="play-turn-btn-container" class="hidden flex flex-none w-full flex-col items-center justify-center gap-1 p-1 rounded-lg text-center">
-                            <button id="play-turn-btn" type="button" class="bg-[#e5a938] text-[#4a2c2a] font-bold py-2 px-12 rounded-xl shadow-xl border-b-4 border-[#c08e2a] transition-transform transform hover:scale-105 font-title text-2xl">
+                            <button id="play-turn-btn" type="button" class="bg-[#e5a938] text-[#4a2c2a] font-bold py-2 px-12 rounded-xl shadow-xl border-b-4 border-[#c08e2a] font-title text-2xl">
                                 Jogar
                             </button>
                             <p id="spectator-watch-message" class="hidden text-sm sm:text-base font-bold text-[#e5a938]" role="status" aria-live="polite">
@@ -518,9 +518,9 @@
                         </div>
 
                         <div class="flex gap-2">
-                            <button id="bid-btn" type="button" class="flex-1 bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md text-sm sm:text-base border-b-4 border-[#001a33]">Apostar</button>
-                            <button id="challenge-btn" type="button" class="flex-1 bg-[#990000] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md text-sm sm:text-base border-b-4 border-[#660000]" disabled>Duvidar</button>
-                            <button id="exact-btn" type="button" class="flex-1 bg-[#4a2c2a] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md text-sm sm:text-base border-b-4 border-[#2c1a1a]" disabled>Cravar</button>
+                            <button id="bid-btn" type="button" class="flex-1 bg-[#003366] text-white font-bold py-3 px-4 rounded-lg shadow-md text-sm sm:text-base border-b-4 border-[#001a33]">Apostar</button>
+                            <button id="challenge-btn" type="button" class="flex-1 bg-[#990000] text-white font-bold py-3 px-4 rounded-lg shadow-md text-sm sm:text-base border-b-4 border-[#660000]" disabled>Duvidar</button>
+                            <button id="exact-btn" type="button" class="flex-1 bg-[#4a2c2a] text-white font-bold py-3 px-4 rounded-lg shadow-md text-sm sm:text-base border-b-4 border-[#2c1a1a]" disabled>Cravar</button>
                         </div>
                     </div>
                 </div>
@@ -537,10 +537,10 @@
                         <h2 id="round-result-title" class="text-2xl sm:text-4xl font-extrabold text-[#e5a938] mb-2 font-title shrink-0">Resultado da Rodada</h2>
                         <p id="round-result-message" class="text-base sm:text-lg mb-3 sm:mb-4 break-words shrink-0"></p>
                         <div id="all-dice-reveal" class="flex-1 min-h-0 mb-3 p-2 sm:p-4 rounded-lg bg-[#3d2323] overflow-y-auto w-full space-y-3"></div>
-                        <button id="close-round-result-btn" type="button" class="shrink-0 bg-[#e5a938] text-[#4a2c2a] font-bold py-2 sm:py-3 px-6 sm:px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#c08e2a]">Fechar</button>
+                        <button id="close-round-result-btn" type="button" class="shrink-0 bg-[#e5a938] text-[#4a2c2a] font-bold py-2 sm:py-3 px-6 sm:px-8 rounded-lg transition-all duration-300 shadow-lg text-lg border-b-4 border-[#c08e2a]">Fechar</button>
                         <div id="end-game-buttons" class="hidden shrink-0 mt-3 space-y-2">
-                            <button id="final-back-to-lobby-btn" type="button" class="bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#660000]">Sair da sala</button>
-                            <button id="final-leave-room-btn" type="button" class="bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#660000]">Sair da sala</button>
+                            <button id="final-back-to-lobby-btn" type="button" class="bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 shadow-lg text-lg border-b-4 border-[#660000]">Sair da sala</button>
+                            <button id="final-leave-room-btn" type="button" class="bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 shadow-lg text-lg border-b-4 border-[#660000]">Sair da sala</button>
                         </div>
                     </div>
                 </div>
@@ -558,7 +558,7 @@
                 <div id="game-over-overlay" class="absolute inset-0 bg-[#f3e9d2] bg-opacity-95 flex flex-col items-center justify-center hidden p-4 z-50 text-[#4a2c2a]">
                     <h2 id="winner-message" class="text-4xl font-bold mb-4 text-center font-title"></h2>
                     <p id="game-ended-message" class="mb-6 text-lg text-center">O jogo terminou.</p>
-                    <button id="back-to-lobby-btn" type="button" class="bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-6 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#660000]">Sair da sala</button>
+                    <button id="back-to-lobby-btn" type="button" class="bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-6 rounded-lg shadow-md border-b-4 border-[#660000]">Sair da sala</button>
                 </div>
 
                 <div id="disconnect-pause-overlay" class="hidden absolute inset-0 z-[90] flex flex-col items-center justify-center bg-[#3d2323]/95 p-4 text-[#f3e9d2]" role="alert" aria-live="assertive">
@@ -624,7 +624,7 @@
                     <p class="font-bold">Jogadores:</p>
                     <ul id="modal-participants-list" class="list-disc list-inside space-y-1 mt-1"></ul>
                 </div>
-                <button id="modal-logout-btn" type="button" class="w-full bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mb-4 border-b-4 border-[#660000]">Sair da sala</button>
+                <button id="modal-logout-btn" type="button" class="w-full bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-4 rounded-lg shadow-md mb-4 border-b-4 border-[#660000]">Sair da sala</button>
             </div>
         </div>
     </div>
@@ -1491,7 +1491,7 @@
                 const btn = document.createElement('button');
                 btn.id = 'game-action-btn';
                 btn.textContent = 'Iniciar Jogo';
-                btn.className = 'w-full font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 bg-green-700 text-white hover:bg-green-800 shadow-md border-b-4 border-green-900';
+                btn.className = 'w-full font-bold py-3 px-4 rounded-lg bg-green-700 text-white hover:bg-green-800 shadow-md border-b-4 border-green-900';
                 btn.addEventListener('click', handleGameAction);
                 if (Object.keys(presences).length < 2) {
                     btn.disabled = true;
