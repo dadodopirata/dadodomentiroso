@@ -37,8 +37,12 @@
         .app-view {
             flex: 1 1 0%;
             min-height: 0;
+            overflow-x: hidden;
             overflow-y: auto;
             overscroll-behavior: contain;
+        }
+        #lobby-wait-content, #bottom-actions, #settings-modal > div {
+            overflow-x: hidden;
         }
         #room-view {
             overflow: hidden;
