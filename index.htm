@@ -13,6 +13,36 @@
     <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
     <style>
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        #page-body {
+            height: 100vh;
+            height: 100svh;
+            min-height: 0;
+        }
+        #main-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            height: 100svh;
+            min-height: 0;
+            overflow: hidden;
+        }
+        #logo-container {
+            flex: none;
+        }
+        .app-view {
+            flex: 1 1 0%;
+            min-height: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+        #room-view {
+            overflow: hidden;
+        }
         #all-dice-reveal, #lobby-wait-content, #settings-modal > div {
             overscroll-behavior: contain;
         }
@@ -198,7 +228,7 @@
         </div>
 
         <!-- View inicial -->
-        <div id="initial-view" class="hidden text-[#4a2c2a] max-w-md mx-auto flex flex-col gap-4">
+        <div id="initial-view" class="app-view hidden text-[#4a2c2a] max-w-md mx-auto flex flex-col gap-4">
             <h2 class="text-xl font-bold text-center font-title">Escolha como quer jogar</h2>
             <button id="play-multiplayer-btn" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-green-900">Jogar Multiplayer</button>
             <button id="play-bots-btn" class="w-full bg-[#003366] hover:bg-[#004080] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33]">Contra o Computador</button>
@@ -206,7 +236,7 @@
         </div>
 
         <!-- Identificação -->
-        <div id="auth-view" class="hidden text-[#4a2c2a] max-w-md mx-auto">
+        <div id="auth-view" class="app-view hidden text-[#4a2c2a] max-w-md mx-auto">
             <h2 class="text-2xl font-bold text-center mb-4 font-title">Escolha o nome do personagem</h2>
             <form id="player-name-form">
                 <label for="player-name-input" class="block text-sm font-bold mb-2">Nome do personagem</label>
@@ -217,7 +247,7 @@
         </div>
 
         <!-- Lobby -->
-        <div id="lobby-view" class="hidden text-[#4a2c2a] max-w-md mx-auto">
+        <div id="lobby-view" class="app-view hidden text-[#4a2c2a] max-w-md mx-auto">
             <p id="welcome-message" class="text-center text-lg mb-6 font-bold"></p>
 
             <button id="create-room-btn" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mb-6 border-b-4 border-[#001a33]">
@@ -240,7 +270,7 @@
         </div>
 
         <!-- Contra o computador -->
-        <div id="bot-lobby-view" class="hidden text-[#4a2c2a] max-w-md mx-auto">
+        <div id="bot-lobby-view" class="app-view hidden text-[#4a2c2a] max-w-md mx-auto">
             <h2 class="text-2xl font-bold text-center mb-2 font-title">Contra o Computador</h2>
             <p class="text-center mb-6">Escolha quantos bots enfrentar.</p>
             <label for="bot-count-select" class="block text-sm font-bold mb-2">Número de bots</label>
@@ -275,7 +305,7 @@
         </div>
 
         <!-- Como jogar -->
-        <div id="how-to-play-view" class="hidden text-[#4a2c2a] max-w-2xl mx-auto">
+        <div id="how-to-play-view" class="app-view hidden text-[#4a2c2a] max-w-2xl mx-auto">
             <h2 class="text-3xl sm:text-4xl font-bold text-center mb-2 font-title">Como Jogar</h2>
             <p class="text-center text-sm sm:text-base mb-6">Leia as regras, prepare seus dados e descubra quem está blefando!</p>
 
@@ -323,7 +353,7 @@
         </div>
 
         <!-- Sala / Jogo -->
-        <div id="room-view" class="hidden relative h-full flex flex-col text-[#f3e9d2]">
+        <div id="room-view" class="app-view hidden relative flex flex-col text-[#f3e9d2]">
             <div id="lobby-wait-content" class="flex-1 p-4 overflow-y-auto max-w-2xl mx-auto">
                 <h2 id="room-code-title" class="text-3xl text-center mb-4 font-title text-[#e5a938]">Código da Sala:</h2>
                 <p id="room-code-display" class="text-5xl font-mono font-bold text-center text-[#4a2c2a] bg-[#f3e9d2] rounded-lg py-4 mb-6 border-4 border-[#4a2c2a]"></p>
@@ -378,7 +408,7 @@
 
                 <!-- Modal central sobreposto de ações do turno -->
                 <div id="action-modal-overlay" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center hidden z-40 p-4">
-                    <div id="bottom-actions" class="relative p-6 bg-[#f3e9d2] text-[#4a2c2a] border-4 border-[#4a2c2a] rounded-xl shadow-2xl w-full max-w-md">
+                    <div id="bottom-actions" class="relative p-6 bg-[#f3e9d2] text-[#4a2c2a] border-4 border-[#4a2c2a] rounded-xl shadow-2xl w-full max-w-md max-h-full overflow-y-auto">
                         <button id="close-action-modal-btn" type="button" aria-label="Fechar" class="absolute top-3 right-3 text-[#4a2c2a] hover:text-red-800 font-bold">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
