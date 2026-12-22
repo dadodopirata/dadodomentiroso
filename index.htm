@@ -246,11 +246,10 @@
         <!-- Preferências -->
         <div id="preferences-view" class="app-view hidden text-[#4a2c2a] max-w-md mx-auto">
             <h2 class="text-2xl font-bold text-center mb-6 font-title">Preferências</h2>
-            <form id="preferences-name-form" class="mb-4">
+            <div class="mb-4">
                 <label for="preferences-name-input" class="block text-sm font-bold mb-2">Nome</label>
-                <input type="text" id="preferences-name-input" required maxlength="15" class="w-full px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Como os outros verão você">
-                <button type="submit" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33] mt-4">Salvar nome</button>
-            </form>
+                <input type="text" id="preferences-name-input" maxlength="15" class="w-full px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Como os outros verão você">
+            </div>
             <section class="p-4 rounded-lg bg-[#e6dac0]">
                 <h3 class="font-bold text-lg mb-3">Foto do perfil</h3>
                 <div class="flex items-center gap-4">
@@ -828,7 +827,6 @@
         const authProfileImageInput = document.getElementById('auth-profile-image-input');
         const authProfileAvatarPreview = document.getElementById('auth-profile-avatar-preview');
         const authProfilePhotoStatus = document.getElementById('auth-profile-photo-status');
-        const preferencesNameForm = document.getElementById('preferences-name-form');
         const preferencesNameInput = document.getElementById('preferences-name-input');
         const profileImageInput = document.getElementById('profile-image-input');
         const profileAvatarPreview = document.getElementById('profile-avatar-preview');
@@ -3242,22 +3240,23 @@
             effectsVolumeValue.textContent = `${effectsVolumeInput.value}%`;
         });
         effectsMutedToggle.addEventListener('change', () => SoundEngine.setEffectsMuted(effectsMutedToggle.checked));
-        preferencesNameForm.addEventListener('submit', e => {
-            e.preventDefault();
+        document.getElementById('back-to-menu-from-preferences-btn').addEventListener('click', () => {
             const name = preferencesNameInput.value.trim();
             if (!name) {
                 showToast('Digite seu nome.');
+                preferencesNameInput.focus();
                 return;
             }
+            const previousName = currentUser?.user_metadata.name || localStorage.getItem('player-name') || '';
             localStorage.setItem('player-name', name);
             currentUser = createPlayer(name);
             renderProfileAvatarPreview(currentUser.user_metadata.avatar);
             renderProfileAvatarPreview(currentUser.user_metadata.avatar, authProfileAvatarPreview, name);
             playerNameInput.value = name;
             welcomeMessage.textContent = `Bem-vindo, ${name}`;
-            showToast('Nome alterado.');
+            showView('initial-view');
+            if (name !== previousName) showToast('Nome alterado.');
         });
-        document.getElementById('back-to-menu-from-preferences-btn').addEventListener('click', () => showView('initial-view'));
         settingsBtn.addEventListener('click', () => {
             populateRoomInfo();
             settingsRoomView.classList.remove('hidden');
