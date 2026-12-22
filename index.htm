@@ -311,9 +311,18 @@
 
                 <!-- Lance atual da partida -->
                 <div id="history-container" class="absolute inset-0 pt-36 pb-[120px] overflow-y-auto w-full px-4">
-                    <div id="history-messages" class="flex flex-col items-center justify-start pt-4"></div>
-                    <div id="game-notification-container" class="hidden w-full max-w-md mx-auto mt-3 p-3 rounded-lg bg-amber-100 border-2 border-amber-400 text-amber-950 text-center shadow-md">
-                        <p id="game-notification-text" class="text-sm sm:text-base font-bold"></p>
+                    <div class="w-full max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px] gap-3 pt-4">
+                        <div class="min-w-0">
+                            <div id="history-messages" class="flex flex-col items-center justify-start"></div>
+                            <div id="game-notification-container" class="w-full mt-3 p-3 rounded-lg bg-amber-100 border-2 border-amber-400 text-amber-950 shadow-md">
+                                <h3 class="text-sm font-bold text-center mb-2">Notificações da rodada</h3>
+                                <div id="game-notification-list" class="space-y-2 max-h-32 overflow-y-auto"></div>
+                            </div>
+                        </div>
+                        <div class="w-full p-3 rounded-lg bg-[#4a2c2a] border-2 border-[#e5a938] text-[#f3e9d2] shadow-md">
+                            <h3 class="font-bold text-center mb-2 font-title text-[#e5a938]">Jogadores</h3>
+                            <div id="game-player-list" class="space-y-2"></div>
+                        </div>
                     </div>
                 </div>
 
@@ -612,6 +621,10 @@
                 gameWinner: null,
                 bidHistory: [],
                 roundResults: [],
+                notificationHistory: [{
+                    message: 'Rodada 1 começou!',
+                    createdAt: Date.now()
+                }],
                 roomEvents: [...roomEventHistory],
                 disconnectedPlayers: {},
                 roomClosed: null,
@@ -687,7 +700,8 @@
         const historyMessages = document.getElementById('history-messages');
         const historyContainer = document.getElementById('history-container');
         const gameNotificationContainer = document.getElementById('game-notification-container');
-        const gameNotificationText = document.getElementById('game-notification-text');
+        const gameNotificationList = document.getElementById('game-notification-list');
+        const gamePlayerList = document.getElementById('game-player-list');
         const bidQuantityDisplay = document.getElementById('bid-quantity-display');
         const bidFaceDisplay = document.getElementById('bid-face-display');
         const increaseQuantityBtn = document.getElementById('increase-quantity-btn');
@@ -793,15 +807,25 @@
         }
 
         let toastTimeout;
-        let gameNotificationTimeout;
         function setGameNotification(message) {
-            if (!message || !gameNotificationContainer || !gameNotificationText) return;
-            clearTimeout(gameNotificationTimeout);
-            gameNotificationText.textContent = message;
+            if (!message || !gameNotificationList) return;
             gameNotificationContainer.classList.remove('hidden');
-            gameNotificationTimeout = setTimeout(() => {
-                gameNotificationContainer.classList.add('hidden');
-            }, 4000);
+            const item = document.createElement('p');
+            item.className = 'text-sm text-center break-words';
+            item.textContent = message;
+            gameNotificationList.appendChild(item);
+            gameNotificationList.scrollTop = gameNotificationList.scrollHeight;
+        }
+
+        function addNotificationToState(state, message) {
+            if (!message) return state;
+            return {
+                ...state,
+                notificationHistory: [
+                    ...(Array.isArray(state.notificationHistory) ? state.notificationHistory : []),
+                    { message, createdAt: Date.now() }
+                ].slice(-20)
+            };
         }
 
         function showToast(message) {
@@ -990,17 +1014,27 @@
 
                     const roll = Math.random();
                     if (roll < challengeChance) {
-                        await updateAndBroadcastGameState({
+                        let challengedState = {
                             ...gameState,
                             roundInfo: { ...gameState.roundInfo, phase: 'challenged', actionTaker: botId, bidder: lastBidder }
-                        }, true);
+                        };
+                        challengedState = addNotificationToState(
+                            challengedState,
+                            `${participantName(botId)} duvidou da aposta de ${participantName(lastBidder)}`
+                        );
+                        await updateAndBroadcastGameState(challengedState, true);
                         return;
                     }
                     if (roll < challengeChance + exactChance) {
-                        await updateAndBroadcastGameState({
+                        let exactState = {
                             ...gameState,
                             roundInfo: { ...gameState.roundInfo, phase: 'exact_bid', actionTaker: botId, bidder: lastBidder }
-                        }, true);
+                        };
+                        exactState = addNotificationToState(
+                            exactState,
+                            `${participantName(botId)} cravou a aposta de ${participantName(lastBidder)}`
+                        );
+                        await updateAndBroadcastGameState(exactState, true);
                         return;
                     }
                 }
@@ -1173,31 +1207,45 @@
 
             historyMessages.appendChild(currentMove);
 
-            const latestStatus = bidHistory
-                .filter(item => item.type === 'status')
-                .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
-            const notification = gameState?.roundInfo?.roundSummary
-                || latestStatus?.message
-                || (Array.isArray(gameState?.roomEvents) && gameState.roomEvents.length
-                    ? (() => {
-                        const latestRoomEvent = [...gameState.roomEvents].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
-                        const messages = {
-                            left: `${latestRoomEvent.playerName} saiu da sala e foi removido da partida.`,
-                            returned: `${latestRoomEvent.playerName} retornou à sala.`,
-                            disconnected: `${latestRoomEvent.playerName} perdeu a conexão e tem 3 minutos para voltar.`,
-                            timed_out: `${latestRoomEvent.playerName} não voltou em 3 minutos.`,
-                            host_changed: `${latestRoomEvent.playerName} agora é o anfitrião.`,
-                            game_ended: `O jogo se encerrou. ${latestRoomEvent.playerName} venceu.`,
-                            closed: latestRoomEvent.playerName
-                        };
-                        return messages[latestRoomEvent.action] || `${latestRoomEvent.playerName}: ${latestRoomEvent.action}.`;
-                    })()
-                    : '');
-            if (notification) {
-                setGameNotification(notification);
+            gameNotificationList.replaceChildren();
+            const notifications = Array.isArray(gameState?.notificationHistory)
+                ? gameState.notificationHistory
+                : [];
+            if (notifications.length) {
+                gameNotificationContainer.classList.remove('hidden');
+                notifications.forEach(notification => {
+                    const item = document.createElement('p');
+                    item.className = 'text-sm text-center break-words';
+                    item.textContent = notification.message;
+                    gameNotificationList.appendChild(item);
+                });
+                gameNotificationList.scrollTop = gameNotificationList.scrollHeight;
             } else {
-                gameNotificationContainer.classList.add('hidden');
+                const emptyNotification = document.createElement('p');
+                emptyNotification.className = 'text-sm text-center text-amber-800';
+                emptyNotification.textContent = 'Nenhuma notificação nesta rodada.';
+                gameNotificationList.appendChild(emptyNotification);
             }
+
+            gamePlayerList.replaceChildren();
+            const orderedPlayerIds = Array.isArray(gameState.turnOrder)
+                ? gameState.turnOrder
+                : Object.keys(players);
+            orderedPlayerIds.forEach(playerId => {
+                const player = players[playerId];
+                if (!player) return;
+                const isCurrent = playerId === currentPlayer;
+                const item = document.createElement('div');
+                item.className = `flex items-center justify-between gap-2 px-2 py-1.5 rounded border ${isCurrent ? 'bg-[#e5a938] text-[#4a2c2a] border-[#f3e9d2]' : 'bg-[#3d2323] border-[#8d6866]'}`;
+                const name = document.createElement('span');
+                name.className = 'truncate text-sm font-bold';
+                name.textContent = participantName(playerId);
+                const diceCount = document.createElement('span');
+                diceCount.className = 'shrink-0 text-sm font-bold';
+                diceCount.textContent = `${player.diceCount} dado${player.diceCount === 1 ? '' : 's'}`;
+                item.append(name, diceCount);
+                gamePlayerList.appendChild(item);
+            });
 
             myDiceDisplay.innerHTML = '';
             if (myPlayerState && !isSpectator) {
@@ -1352,6 +1400,7 @@
                         } else if (winnerId) {
                             revealedState = addRoomEventToState(revealedState, 'game_ended', winnerId, presences[winnerId]?.[0]?.name || 'O Vencedor');
                         }
+                        revealedState = addNotificationToState(revealedState, roundSummary);
                         await updateAndBroadcastGameState(
                             revealedState,
                             !revealedState.roomClosed && !revealedState.gameWinner,
@@ -1419,6 +1468,10 @@
                             createdAt: Date.now()
                         }] : [])
                     ],
+                    notificationHistory: [{
+                        message: `Rodada ${gameState.round + 1} começou!`,
+                        createdAt: Date.now()
+                    }],
                     roundInfo: { phase: 'bidding', actionTaker: null, bidder: null, challenger: null, loser: null, losers: [], actualQuantity: 0, message: '', roundSummary: '' },
                     bidHistory: [{
                         type: 'status',
@@ -2550,19 +2603,29 @@
         challengeBtn.addEventListener('click', async () => {
             if (!canCurrentPlayerAct() || !gameState.currentBid) return;
             actionModalOverlay.classList.add('hidden');
-            await updateAndBroadcastGameState({
+            let challengedState = {
                 ...gameState,
                 roundInfo: { ...gameState.roundInfo, phase: 'challenged', actionTaker: currentUser.id, bidder: gameState.lastBidder }
-            }, true);
+            };
+            challengedState = addNotificationToState(
+                challengedState,
+                `${participantName(currentUser.id)} duvidou da aposta de ${participantName(gameState.lastBidder)}`
+            );
+            await updateAndBroadcastGameState(challengedState, true);
         });
 
         exactBtn.addEventListener('click', async () => {
             if (!canCurrentPlayerAct() || !gameState.currentBid) return;
             actionModalOverlay.classList.add('hidden');
-            await updateAndBroadcastGameState({
+            let exactState = {
                 ...gameState,
                 roundInfo: { ...gameState.roundInfo, phase: 'exact_bid', actionTaker: currentUser.id, bidder: gameState.lastBidder }
-            }, true);
+            };
+            exactState = addNotificationToState(
+                exactState,
+                `${participantName(currentUser.id)} cravou a aposta de ${participantName(gameState.lastBidder)}`
+            );
+            await updateAndBroadcastGameState(exactState, true);
         });
 
         closeRoundResultBtn.addEventListener('click', () => {
