@@ -397,8 +397,8 @@
 
                 <div id="game-over-overlay" class="absolute inset-0 bg-[#f3e9d2] bg-opacity-95 flex flex-col items-center justify-center hidden p-4 z-50 text-[#4a2c2a]">
                     <h2 id="winner-message" class="text-4xl font-bold mb-4 text-center font-title"></h2>
-                    <p class="mb-6 text-lg">O jogo terminou.</p>
-                    <button id="back-to-lobby-btn" type="button" class="bg-[#003366] text-white font-bold py-3 px-6 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33]">Voltar a sala de espera</button>
+                    <p id="game-ended-message" class="mb-6 text-lg text-center">O jogo terminou.</p>
+                    <button id="back-to-lobby-btn" type="button" class="bg-[#003366] text-white font-bold py-3 px-6 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33]">Sair da sala</button>
                 </div>
             </div>
         </div>
@@ -1051,7 +1051,9 @@
         }
 
         function renderGameUI() {
-            document.getElementById('game-over-overlay').classList.add('hidden');
+            if (gameState?.roundInfo?.phase !== 'reveal' && !gameState?.roomClosed) {
+                document.getElementById('game-over-overlay').classList.add('hidden');
+            }
             roundActionOverlay.classList.add('hidden');
 
             const roundResultOverlay = document.getElementById('round-result-overlay');
@@ -1110,7 +1112,7 @@
                 const isGameOver = remaining < 2;
                 const closeResultBtn = document.getElementById('close-round-result-btn');
                 closeResultBtn.classList.remove('hidden');
-                closeResultBtn.textContent = isGameOver ? 'Ver histórico' : 'Fechar';
+                closeResultBtn.textContent = isGameOver ? 'Sair da sala' : 'Fechar';
                 document.getElementById('end-game-buttons').classList.add('hidden');
                 document.getElementById('final-back-to-lobby-btn').classList.toggle('hidden', !isGameOver || !isHost);
                 document.getElementById('final-leave-room-btn').classList.toggle('hidden', !isGameOver || isHost);
@@ -1660,11 +1662,25 @@
             if (!gameState?.roomClosed) return;
             if (gameState.roomClosed.reason === 'insufficient_players') {
                 document.getElementById('room-closed-overlay').classList.add('hidden');
+                showGameEndedWindow();
                 return;
             }
             clearActiveRoomSession();
             document.getElementById('room-closed-message').textContent = gameState.roomClosed.message;
             document.getElementById('room-closed-overlay').classList.remove('hidden');
+        }
+
+        function showGameEndedWindow() {
+            if (!gameState) return;
+            const winnerId = gameState.gameWinner;
+            const winnerName = winnerId ? participantName(winnerId) : null;
+            document.getElementById('winner-message').textContent = winnerName
+                ? `${winnerName} venceu!`
+                : 'Jogo encerrado';
+            document.getElementById('game-ended-message').textContent =
+                gameState.roomClosed?.message || 'O jogo terminou.';
+            document.getElementById('round-result-overlay').classList.add('hidden');
+            document.getElementById('game-over-overlay').classList.remove('hidden');
         }
 
         function handleRejectedJoin(message) {
@@ -2549,7 +2565,14 @@
             }, true);
         });
 
-        closeRoundResultBtn.addEventListener('click', () => document.getElementById('round-result-overlay').classList.add('hidden'));
+        closeRoundResultBtn.addEventListener('click', () => {
+            const remaining = Object.values(gameState?.players || {}).filter(p => p.diceCount > 0).length;
+            if (gameState?.gameWinner || gameState?.roomClosed || remaining < 2) {
+                showGameEndedWindow();
+            } else {
+                document.getElementById('round-result-overlay').classList.add('hidden');
+            }
+        });
 
         function populateRoomInfo() {
             modalRoomCode.textContent = currentRoom?.room_code || '';
