@@ -18,6 +18,9 @@
             height: 100%;
             overflow: hidden;
         }
+        html {
+            font-size: 17px;
+        }
         #page-body {
             height: 100vh;
             height: 100svh;
@@ -1110,7 +1113,7 @@
         function playerAvatar(id) {
             return normalizeProfileAvatar(presences[id]?.[0]?.avatar);
         }
-        function createAvatarElement(playerId, sizeClass = 'h-8 w-8', displayName = participantName(playerId)) {
+        function createAvatarElement(playerId, sizeClass = 'h-9 w-9', displayName = participantName(playerId)) {
             const avatar = document.createElement('span');
             avatar.className = `${sizeClass} shrink-0 overflow-hidden rounded-full bg-[#e5a938] text-[#4a2c2a] flex items-center justify-center font-bold`;
             const imageUrl = playerAvatar(playerId);
@@ -1548,12 +1551,12 @@
                 const item = document.createElement('div');
                 item.className = `flex items-center justify-between gap-2 px-2 py-1.5 rounded border ${isCurrent ? 'bg-[#e5a938] text-[#4a2c2a] border-[#f3e9d2]' : 'bg-[#3d2323] border-[#8d6866]'}`;
                 const name = document.createElement('span');
-                name.className = 'min-w-0 flex-1 truncate text-sm font-bold';
+                name.className = 'min-w-0 flex-1 truncate text-base font-bold';
                 name.textContent = `${participantName(playerId)}${isPlayerDisconnected(playerId) ? ' (Desconectado)' : ''}`;
-                if (isPlayerDisconnected(playerId)) name.className = 'min-w-0 flex-1 truncate text-sm font-bold text-red-300';
+                if (isPlayerDisconnected(playerId)) name.className = 'min-w-0 flex-1 truncate text-base font-bold text-red-300';
                 item.appendChild(createAvatarElement(playerId));
                 const diceCount = document.createElement('span');
-                diceCount.className = 'shrink-0 text-sm font-bold';
+                diceCount.className = 'shrink-0 text-base font-bold';
                 diceCount.textContent = `${player.diceCount} dado${player.diceCount === 1 ? '' : 's'}`;
                 item.append(name, diceCount);
                 gamePlayerList.appendChild(item);
@@ -1820,10 +1823,10 @@
                         'Usuário';
                     const li = document.createElement('li');
                     li.className = 'flex items-center gap-2';
-                    if (newState[id]?.[0]?.avatar) li.appendChild(createAvatarElement(id, 'h-7 w-7'));
+                    if (newState[id]?.[0]?.avatar) li.appendChild(createAvatarElement(id, 'h-8 w-8'));
                     else {
                         const avatar = document.createElement('span');
-                        avatar.className = 'h-7 w-7 shrink-0 rounded-full bg-[#e5a938] text-[#4a2c2a] flex items-center justify-center font-bold';
+                        avatar.className = 'h-8 w-8 shrink-0 rounded-full bg-[#e5a938] text-[#4a2c2a] flex items-center justify-center font-bold';
                         avatar.textContent = (name.trim().charAt(0) || '?').toUpperCase();
                         avatar.setAttribute('aria-hidden', 'true');
                         li.appendChild(avatar);
@@ -3001,7 +3004,7 @@
                 const li = document.createElement('li');
                 li.className = 'flex items-center gap-2';
                 const playerName = presences[id]?.[0]?.name || roomDisconnectedPlayers[id]?.playerName || roomRoster[id] || 'Jogador';
-                li.appendChild(createAvatarElement(id, 'h-7 w-7', playerName));
+                li.appendChild(createAvatarElement(id, 'h-8 w-8', playerName));
                 const name = document.createElement('span');
                 name.textContent = `${playerName}${isPlayerDisconnected(id) ? ' (Desconectado)' : ''}`;
                 li.appendChild(name);
