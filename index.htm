@@ -1840,7 +1840,6 @@
                         }
 
                         const remaining = Object.keys(updatedPlayers).filter(id => updatedPlayers[id].diceCount > 0);
-                        const onlyHostRemains = remaining.length === 1 && remaining[0] === currentRoom?.creator_id;
                         const winnerId = remaining.length === 1 ? remaining[0] : null;
                         if (winnerId) {
                             const winnerName = presences[winnerId]?.[0]?.name || 'O Vencedor';
@@ -1868,9 +1867,7 @@
                                 ]
                             };
                         }
-                        if (onlyHostRemains && !isBotGame) {
-                            revealedState = closeRoomForInsufficientPlayers(revealedState);
-                        } else if (winnerId) {
+                        if (winnerId) {
                             revealedState = addRoomEventToState(revealedState, 'game_ended', winnerId, presences[winnerId]?.[0]?.name || 'O Vencedor');
                         }
                         revealedState = addNotificationToState(revealedState, roundSummary, 'round-summary');
@@ -2043,15 +2040,18 @@
             const activePlayers = state.turnOrder.filter(id => state.players[id]?.diceCount > 0);
             if (activePlayers.length > 1) return state;
             const lastPlayerId = activePlayers[0];
-            const isOnlyHost = lastPlayerId && lastPlayerId === currentRoom?.creator_id;
-            const message = isOnlyHost
-                ? 'O jogo se encerrou: restou somente o anfitrião. Você pode sair da sala pelo botão abaixo.'
-                : activePlayers.length === 1
-                    ? `O jogo se encerrou: restou somente ${participantName(lastPlayerId)}. Você pode sair da sala pelo botão abaixo.`
-                    : 'O jogo se encerrou automaticamente por falta de jogadores. Você pode sair da sala pelo botão abaixo.';
+            if (lastPlayerId) {
+                if (state.gameWinner) return state;
+                return addRoomEventToState(
+                    { ...state, gameWinner: lastPlayerId },
+                    'game_ended',
+                    lastPlayerId,
+                    participantName(lastPlayerId)
+                );
+            }
+            const message = 'O jogo se encerrou automaticamente porque não restam jogadores ativos.';
             const closedState = {
                 ...state,
-                gameWinner: state.gameWinner || lastPlayerId || null,
                 roomClosed: { reason: 'insufficient_players', message }
             };
             return addRoomEventToState(closedState, 'closed', null, message);
@@ -2063,10 +2063,15 @@
             disconnectTimers.delete(playerId);
             roomRemovedPlayerIds = [...new Set([...roomRemovedPlayerIds, playerId])];
             let nextState = closeRoomForInsufficientPlayers(removePlayerFromState(gameState, playerId, playerName, eventType));
-            await updateAndBroadcastGameState(nextState, !nextState.roomClosed, nextState.roomClosed ? 'room_closed' : 'player_left');
+            gameState = nextState;
+            gameStarted = !nextState.roomClosed && !nextState.gameWinner;
+            await updateAndBroadcastGameState(nextState, !nextState.roomClosed && !nextState.gameWinner, nextState.roomClosed ? 'room_closed' : 'player_left');
 
             if (nextState.roomClosed) {
                 showRoomClosed();
+            } else {
+                renderRoomUI();
+                renderGameUI();
             }
         }
 
@@ -2448,7 +2453,7 @@
 
         async function migrateToHost(payload) {
             roomMigrationInProgress = true;
-            clearTimeout(hostLossTimer);
+            resetHostLossState();
             gameState = payload.gameState;
             gameStarted = payload.gameStarted;
             presences = payload.presences || {};
@@ -2458,28 +2463,45 @@
             roomRemovedPlayerIds = payload.roomRemovedPlayerIds || roomRemovedPlayerIds;
             currentRoom.creator_id = payload.nextHostId;
             const roomCode = payload.roomCode;
-            await leaveRoomRealtime();
-            await new Promise(resolve => setTimeout(resolve, currentUser.id === payload.nextHostId ? 1200 : 2200));
+            try {
+                await leaveRoomRealtime();
+                await new Promise(resolve => setTimeout(resolve, currentUser.id === payload.nextHostId ? 2500 : 3500));
 
-            if (currentUser.id === payload.nextHostId) {
-                presences = { [currentUser.id]: currentPlayerPresence() };
+                if (currentUser.id === payload.nextHostId) {
+                    presences = { [currentUser.id]: currentPlayerPresence() };
+                }
+                await connectToRoomChannel(roomCode, 8);
+                resetHostLossState();
+                roomMigrationInProgress = false;
+                if (currentUser.id === currentRoom.creator_id) {
+                    Object.entries(gameState?.disconnectedPlayers || {}).forEach(([id, disconnected]) => {
+                        scheduleDisconnectExpiry(id, disconnected.playerName, disconnected.expiresAt);
+                    });
+                    Object.entries(roomDisconnectedPlayers).forEach(([id, disconnected]) => {
+                        scheduleRoomMemberExpiry(id, disconnected.playerName, disconnected.expiresAt);
+                    });
+                }
+                if (gameState?.roomClosed) showRoomClosed();
+                else {
+                    showView('room-view');
+                    renderRoomUI();
+                    if (gameState) renderGameUI();
+                }
+            } catch (error) {
+                roomMigrationInProgress = false;
+                resetHostLossState();
+                hostLossDeadline = Date.now();
+                console.error('Não foi possível concluir a troca de anfitrião.', error);
+                showToast('A sala tentará eleger outro anfitrião.');
+                startHostLossGracePeriod();
             }
-            await connectToRoomChannel(roomCode, 8);
-            roomMigrationInProgress = false;
-            if (currentUser.id === currentRoom.creator_id) {
-                Object.entries(gameState?.disconnectedPlayers || {}).forEach(([id, disconnected]) => {
-                    scheduleDisconnectExpiry(id, disconnected.playerName, disconnected.expiresAt);
-                });
-                Object.entries(roomDisconnectedPlayers).forEach(([id, disconnected]) => {
-                    scheduleRoomMemberExpiry(id, disconnected.playerName, disconnected.expiresAt);
-                });
-            }
-            if (gameState?.roomClosed) showRoomClosed();
-            else {
-                showView('room-view');
-                renderRoomUI();
-                if (gameState) renderGameUI();
-            }
+        }
+
+        function resetHostLossState() {
+            clearTimeout(hostLossTimer);
+            hostLossTimer = null;
+            hostLossDeadline = 0;
+            hostElectionStarted = false;
         }
 
         function startHostLossGracePeriod() {
@@ -2519,6 +2541,7 @@
             roomMigrationInProgress = true;
             await new Promise(resolve => setTimeout(resolve, rank * 15000));
             if (currentRoom?.creator_id !== oldHostId) {
+                resetHostLossState();
                 roomMigrationInProgress = false;
                 return;
             }
@@ -2539,6 +2562,7 @@
                 await leaveRoomRealtime();
                 try {
                     await connectToRoomChannel(roomCode, 8);
+                    resetHostLossState();
                     roomMigrationInProgress = false;
                     renderRoomUI();
                     saveActiveRoomSession();
@@ -2551,11 +2575,15 @@
                     roomMigrationInProgress = false;
                     console.error('Não foi possível assumir a sala após a desconexão do anfitrião.', error);
                     showToast('A sala não pôde ser recuperada.');
+                    resetHostLossState();
+                    hostLossDeadline = Date.now() + RECONNECT_GRACE_MS;
+                    startHostLossGracePeriod();
                     return;
                 }
             }
             try {
                 await connectToRoomChannel(roomCode, 1);
+                resetHostLossState();
                 roomMigrationInProgress = false;
                 showView('room-view');
                 renderRoomUI();
@@ -2576,11 +2604,12 @@
             nextState = addRoomEventToState(nextState, 'host_changed', currentUser.id, currentUser.user_metadata.name);
             nextState = closeRoomForInsufficientPlayers(nextState);
             gameState = nextState;
-            gameStarted = !nextState.roomClosed;
+            gameStarted = !nextState.roomClosed && !nextState.gameWinner;
             presences = { [currentUser.id]: currentPlayerPresence() };
             await leaveRoomRealtime();
             try {
                 await connectToRoomChannel(roomCode, 8);
+                resetHostLossState();
                 roomMigrationInProgress = false;
                 if (nextState.roomClosed) showRoomClosed();
                 else {
@@ -2598,6 +2627,9 @@
                 roomMigrationInProgress = false;
                 console.error('Não foi possível assumir a sala após a desconexão do anfitrião.', error);
                 showToast('A sala não pôde ser recuperada.');
+                resetHostLossState();
+                hostLossDeadline = Date.now() + RECONNECT_GRACE_MS;
+                startHostLossGracePeriod();
             }
         }
 
@@ -2911,15 +2943,41 @@
                     let closedState = permanent
                         ? removePlayerFromState(gameState, currentUser.id, currentUser.user_metadata.name, 'left')
                         : gameState;
+                    if (permanent) {
+                        roomRemovedPlayerIds = [...new Set([...roomRemovedPlayerIds, currentUser.id])];
+                        const nextRoster = { ...roomRoster };
+                        const nextDisconnected = { ...roomDisconnectedPlayers };
+                        delete nextRoster[currentUser.id];
+                        delete nextDisconnected[currentUser.id];
+                        roomRoster = nextRoster;
+                        roomDisconnectedPlayers = nextDisconnected;
+                    }
                     closedState = closeRoomForInsufficientPlayers(closedState);
-                    await updateAndBroadcastGameState(closedState, false, 'room_closed');
-                    showRoomClosed();
+                    gameState = closedState;
+                    gameStarted = !closedState.roomClosed && !closedState.gameWinner;
+                    await updateAndBroadcastGameState(
+                        closedState,
+                        gameStarted,
+                        closedState.roomClosed ? 'room_closed' : 'player_left'
+                    );
+                    if (closedState.roomClosed) showRoomClosed();
                 } else {
-                    currentRoomChannel.send({
-                        type: 'broadcast',
-                        event: 'room_closed',
-                        payload: { roomCode: currentRoom.room_code, message: 'A sala foi encerrada porque não há jogadores suficientes.' }
-                    });
+                    const otherMembers = Object.keys(roomRoster).filter(id =>
+                        id !== currentUser.id && !roomRemovedPlayerIds.includes(id)
+                    );
+                    if (permanent) {
+                        const nextRoster = { ...roomRoster };
+                        delete nextRoster[currentUser.id];
+                        roomRoster = nextRoster;
+                        roomRemovedPlayerIds = [...new Set([...roomRemovedPlayerIds, currentUser.id])];
+                    }
+                    if (otherMembers.length === 0) {
+                        currentRoomChannel.send({
+                            type: 'broadcast',
+                            event: 'room_closed',
+                            payload: { roomCode: currentRoom.room_code, message: 'A sala foi encerrada porque não há jogadores suficientes.' }
+                        });
+                    }
                 }
                 return;
             }
@@ -2999,7 +3057,7 @@
                     roomCode: currentRoom.room_code,
                     departingId: currentUser.id,
                     nextHostId,
-                    gameStarted: Boolean(gameStarted && !nextState?.roomClosed),
+                    gameStarted: Boolean(gameStarted && !nextState?.roomClosed && !nextState?.gameWinner),
                     gameState: nextState,
                     presences: nextPresences,
                     roomEventHistory,
@@ -3008,7 +3066,7 @@
                     roomRemovedPlayerIds
                 }
             });
-            await new Promise(resolve => setTimeout(resolve, 1200));
+            await new Promise(resolve => setTimeout(resolve, 1500));
         }
 
         async function leaveRoom(permanent = true) {
