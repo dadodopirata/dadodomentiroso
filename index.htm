@@ -53,7 +53,7 @@
             text-align: center;
         }
         .back-to-main-menu-btn {
-            height: 52px;
+            height: 3.06rem;
         }
         #lobby-wait-content, #bottom-actions, #settings-modal > div {
             overflow-x: hidden;
@@ -70,7 +70,7 @@
             bottom: 0;
         }
         #history-container.has-bottom-panel {
-            bottom: 120px;
+            bottom: 7.06rem;
         }
         #round-result-overlay {
             height: 100vh;
@@ -255,6 +255,17 @@
                 <label for="preferences-name-input" class="block text-sm font-bold mb-2">Nome</label>
                 <input type="text" id="preferences-name-input" maxlength="15" class="w-full px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Como os outros verão você">
             </div>
+            <section class="mb-4 p-4 rounded-lg bg-[#e6dac0]">
+                <h3 class="font-bold text-lg mb-2">Tamanho da interface</h3>
+                <label for="interface-size-select" class="block text-sm font-bold mb-2">Tamanho de textos, botões e ícones</label>
+                <select id="interface-size-select" class="w-full px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-lg font-bold focus:outline-none focus:ring-2 focus:ring-[#e5a938]">
+                    <option value="small">Pequeno</option>
+                    <option value="medium">Médio</option>
+                    <option value="large">Grande</option>
+                    <option value="extra-large">Extra grande</option>
+                </select>
+                <p class="mt-2 text-xs">A escala se aplica a todo o site e é salva neste aparelho.</p>
+            </section>
             <section class="p-4 rounded-lg bg-[#e6dac0]">
                 <h3 class="font-bold text-lg mb-3">Foto do perfil</h3>
                 <div class="flex items-center gap-4">
@@ -433,7 +444,7 @@
                 </div>
 
                 <h3 id="participants-title" class="text-2xl font-bold text-center text-[#e5a938] mb-3">Quem está na sala:</h3>
-                <ul id="participants-list" class="list-none list-inside bg-[#4a2c2a] bg-opacity-50 p-4 rounded-lg min-h-[120px] space-y-2 border-2 border-[#e5a938]"></ul>
+                <ul id="participants-list" class="list-none list-inside bg-[#4a2c2a] bg-opacity-50 p-4 rounded-lg min-h-[7.06rem] space-y-2 border-2 border-[#e5a938]"></ul>
 
                 <div id="game-controls" class="mt-6"></div>
                 <button id="leave-room-btn" class="w-full bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-4 rounded-lg shadow-md mt-6 border-b-4 border-[#660000]">Sair da sala</button>
@@ -643,7 +654,7 @@
                     </svg>
                 </button>
             </div>
-            <div id="notifications-list" class="p-4 space-y-2 overflow-y-auto max-h-[calc(80vh-72px)]"></div>
+            <div id="notifications-list" class="p-4 space-y-2 overflow-y-auto max-h-[calc(80vh-4.25rem)]"></div>
         </div>
     </div>
 
@@ -852,6 +863,7 @@
         const authProfileAvatarPreview = document.getElementById('auth-profile-avatar-preview');
         const authProfilePhotoStatus = document.getElementById('auth-profile-photo-status');
         const preferencesNameInput = document.getElementById('preferences-name-input');
+        const interfaceSizeSelect = document.getElementById('interface-size-select');
         const profileImageInput = document.getElementById('profile-image-input');
         const profileAvatarPreview = document.getElementById('profile-avatar-preview');
         const profilePhotoStatus = document.getElementById('profile-photo-status');
@@ -977,6 +989,25 @@
             lobbyMessage.textContent = message;
             lobbyMessage.className = `text-center text-sm mt-4 ${isError ? 'text-red-700' : 'text-green-700'}`;
         }
+        const INTERFACE_FONT_SIZES = Object.freeze({
+            small: 14,
+            medium: 17,
+            large: 20,
+            'extra-large': 23
+        });
+        function setInterfaceSize(size) {
+            const fontSize = INTERFACE_FONT_SIZES[size];
+            if (!Object.prototype.hasOwnProperty.call(INTERFACE_FONT_SIZES, size)) {
+                throw new Error('Tamanho de interface inválido.');
+            }
+            document.documentElement.style.fontSize = `${fontSize}px`;
+            localStorage.setItem('interface-size', size);
+        }
+        const savedInterfaceSize = localStorage.getItem('interface-size');
+        interfaceSizeSelect.value = Object.prototype.hasOwnProperty.call(INTERFACE_FONT_SIZES, savedInterfaceSize)
+            ? savedInterfaceSize
+            : 'medium';
+        setInterfaceSize(interfaceSizeSelect.value);
         function requestLeaveRoomConfirmation() {
             if (resolveLeaveRoomConfirmation) return Promise.resolve(false);
             const confirmation = new Promise(resolve => {
@@ -3445,6 +3476,7 @@
             musicVolumeValue.textContent = `${musicVolumeInput.value}%`;
         });
         musicMutedToggle.addEventListener('change', () => SoundEngine.setMusicMuted(musicMutedToggle.checked));
+        interfaceSizeSelect.addEventListener('change', () => setInterfaceSize(interfaceSizeSelect.value));
         effectsVolumeInput.addEventListener('input', () => {
             SoundEngine.setEffectsVolume(effectsVolumeInput.value);
             effectsVolumeValue.textContent = `${effectsVolumeInput.value}%`;
