@@ -284,9 +284,10 @@
 
                 <h3 id="participants-title" class="text-2xl font-bold text-[#e5a938] mb-3">Quem está na sala:</h3>
                 <ul id="participants-list" class="list-none list-inside bg-[#4a2c2a] bg-opacity-50 p-4 rounded-lg min-h-[120px] space-y-2 border-2 border-[#e5a938]"></ul>
+                <div id="room-lobby-history" class="mt-4 space-y-2"></div>
 
                 <div id="game-controls" class="mt-6"></div>
-                <button id="leave-room-btn" class="w-full bg-[#f3e9d2] text-[#4a2c2a] font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mt-6 border-b-4 border-[#c7b393]">Voltar ao Menu Principal</button>
+                <button id="leave-room-btn" class="w-full bg-[#f3e9d2] text-[#4a2c2a] font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mt-6 border-b-4 border-[#c7b393]">Sair da sala</button>
             </div>
 
             <div id="game-view" class="hidden h-full w-full relative bg-[#3d2323]">
@@ -341,6 +342,12 @@
                                     <span class="text-sm">Face</span>
                                     <div id="bid-face-display" class="w-12 h-12 flex items-center justify-center">
                                         <svg class="w-10 h-10"><use href="#dice-1"></use></svg>
+                                    </div>
+
+                                    <div id="room-closed-overlay" class="hidden absolute inset-0 z-[70] flex flex-col items-center justify-center bg-[#f3e9d2] p-6 text-center text-[#4a2c2a]">
+                                        <h2 class="font-title text-3xl font-bold mb-3">Sala encerrada</h2>
+                                        <p id="room-closed-message" class="mb-6 text-lg"></p>
+                                        <button id="room-closed-leave-btn" type="button" class="bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-8 rounded-lg shadow-md border-b-4 border-green-900">Sair da sala</button>
                                     </div>
                                 </div>
                                 <button id="increase-face-btn" type="button" class="px-3 py-1 bg-[#c7b393] rounded-md font-bold text-lg border-b-2 border-[#a1886c]">+</button>
@@ -568,6 +575,15 @@
 
         function playSound(id) { SoundEngine.play(id); }
 
+        function shuffledIds(playerIds) {
+            const ids = [...playerIds];
+            for (let i = ids.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [ids[i], ids[j]] = [ids[j], ids[i]];
+            }
+            return ids;
+        }
+
         document.addEventListener('click', (e) => {
             SoundEngine.updateBGMusic();
             if (e.target.closest('button') || e.target.tagName === 'A') {
@@ -583,6 +599,7 @@
             return {
                 players,
                 registeredPlayerIds: [...playerIds],
+                hostSuccessionOrder: shuffledIds(playerIds),
                 turnOrder: [...playerIds],
                 currentPlayer: firstPlayerId,
                 currentBid: null,
@@ -592,7 +609,9 @@
                 gameWinner: null,
                 bidHistory: [],
                 roundResults: [],
-                roomEvents: [],
+                roomEvents: [...roomEventHistory],
+                disconnectedPlayers: {},
+                roomClosed: null,
                 currentTurnMessage: '',
                 roundInfo: {
                     phase: 'bidding',
@@ -673,6 +692,7 @@
 
         // Estado
         let currentUser = null;
+        const RECONNECT_GRACE_MS = 180000;
         let lastMainView = 'initial-view';
         let currentRoomChannel = null;
         let peer = null;
@@ -686,9 +706,23 @@
         let gameStarted = false;
         let gameState = null;
         let presences = {};
+        let roomEventHistory = [];
+        let roomRoster = {};
+        let roomDisconnectedPlayers = {};
+        let roomRemovedPlayerIds = [];
         let channelSubscribedAt = null;
         let nextRoundTimeoutId = null;
         let lastRenderedBidCount = 0;
+        const disconnectTimers = new Map();
+        let hostLossTimer = null;
+        let roomMigrationInProgress = false;
+        let isRoomExitInProgress = false;
+        let pendingLeaveResolve = null;
+        let reconnectAttemptRunning = false;
+        let roomSnapshotVersion = 0;
+        let hostLossDeadline = 0;
+        let hostElectionStarted = false;
+        let roundResolutionKey = null;
 
         function timeout(ms, message = 'A operação demorou muito e foi cancelada.') {
             return new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms));
@@ -711,6 +745,47 @@
             profileBtn.classList.add('hidden');
         }
         function generateRoomCode() { return Math.floor(Math.random() * 900000 + 100000).toString(); }
+
+        function saveActiveRoomSession() {
+            if (!currentUser || !currentRoom || isBotGame) return;
+            if (gameState?.roomClosed) {
+                clearActiveRoomSession();
+                return;
+            }
+            const isHost = currentUser.id === currentRoom.creator_id;
+            const session = {
+                roomCode: currentRoom.room_code,
+                playerId: currentUser.id,
+                playerName: currentUser.user_metadata.name,
+                hostId: currentRoom.creator_id,
+                isHost,
+                gameStarted,
+                gameState,
+                presences,
+                roomEventHistory,
+                roomRoster,
+                roomDisconnectedPlayers,
+                roomRemovedPlayerIds
+            };
+            localStorage.setItem('active-room-session', JSON.stringify(session));
+        }
+
+        function loadActiveRoomSession() {
+            const rawSession = localStorage.getItem('active-room-session');
+            if (!rawSession) return null;
+            try {
+                const session = JSON.parse(rawSession);
+                return session?.playerId === currentUser?.id && /^\d{6}$/.test(session.roomCode) ? session : null;
+            } catch (error) {
+                console.error('Não foi possível recuperar a sala anterior.', error);
+                localStorage.removeItem('active-room-session');
+                return null;
+            }
+        }
+
+        function clearActiveRoomSession() {
+            localStorage.removeItem('active-room-session');
+        }
 
         let toastTimeout;
         function showToast(message) {
@@ -771,6 +846,10 @@
                     btn.disabled = true;
                     btn.textContent = 'Aguardando mais jogadores...';
                     btn.classList.add('opacity-50', 'cursor-not-allowed');
+                } else if (Object.keys(roomDisconnectedPlayers).length > 0) {
+                    btn.disabled = true;
+                    btn.textContent = 'Aguardando reconexão dos jogadores...';
+                    btn.classList.add('opacity-50', 'cursor-not-allowed');
                 }
                 gameControlsContainer.appendChild(btn);
             } else if (showLobby && !isHost) {
@@ -806,7 +885,9 @@
 
         async function updateAndBroadcastGameState(newGameState, newGameStarted, reason = null) {
             if (isBotGame) {
-                handleGameStateUpdateBroadcast({ payload: { gameState: newGameState, gameStarted: newGameStarted, reason } });
+                handleGameStateUpdateBroadcast({
+                    payload: { gameState: newGameState, gameStarted: newGameStarted, reason, roomRemovedPlayerIds }
+                });
                 return;
             }
             if (currentRoomChannel) {
@@ -814,7 +895,7 @@
                     currentRoomChannel.send({
                         type: 'broadcast',
                         event: 'game_state_update',
-                        payload: { gameState: newGameState, gameStarted: newGameStarted, reason }
+                        payload: { gameState: newGameState, gameStarted: newGameStarted, reason, roomRemovedPlayerIds }
                     }),
                     timeout(5000, 'A transmissão do estado do jogo demorou muito.')
                 ]);
@@ -825,6 +906,10 @@
             if (!currentUser || !currentRoom || currentUser.id !== currentRoom.creator_id) return;
             if (nextRoundTimeoutId) { clearTimeout(nextRoundTimeoutId); nextRoundTimeoutId = null; }
             const playerIds = Object.keys(presences);
+            if (Object.keys(roomDisconnectedPlayers).length > 0) {
+                showLobbyMessage('Aguarde a reconexão dos jogadores ou o fim do prazo de 3 minutos.', true);
+                return;
+            }
             if (playerIds.length < 2) {
                 showLobbyMessage('São necessários pelo menos 2 jogadores para começar.', true);
                 return;
@@ -1040,7 +1125,15 @@
             roomEvents.forEach(roomEvent => {
                 const eventMessage = document.createElement('div');
                 eventMessage.className = 'p-2 rounded-lg w-full bg-amber-100 border border-amber-300 text-center text-amber-900 font-semibold';
-                eventMessage.textContent = `${roomEvent.playerName} ${roomEvent.action === 'left' ? 'saiu da sala' : 'retornou à sala'}.`;
+                const messages = {
+                    left: `${roomEvent.playerName} saiu da sala e foi removido da partida.`,
+                    returned: `${roomEvent.playerName} retornou à sala.`,
+                    disconnected: `${roomEvent.playerName} perdeu a conexão e tem 3 minutos para voltar.`,
+                    timed_out: `${roomEvent.playerName} não voltou em 3 minutos e foi removido da partida.`,
+                    host_changed: `${roomEvent.playerName} agora é o anfitrião.`,
+                    closed: roomEvent.playerName
+                };
+                eventMessage.textContent = messages[roomEvent.action] || `${roomEvent.playerName}: ${roomEvent.action}.`;
                 historyMessages.appendChild(eventMessage);
             });
 
@@ -1119,9 +1212,13 @@
             try {
                 gameStarted = payload.gameStarted;
                 gameState = payload.gameState;
+                if (Array.isArray(payload.roomRemovedPlayerIds)) roomRemovedPlayerIds = payload.roomRemovedPlayerIds;
+                saveActiveRoomSession();
                 if (!gameState) {
                     lastRenderedBidCount = 0;
+                    document.getElementById('room-closed-overlay').classList.add('hidden');
                 }
+                showRoomClosed();
                 SoundEngine.updateBGMusic();
 
                 renderRoomUI();
@@ -1176,17 +1273,24 @@
                         }
 
                         const remaining = Object.keys(updatedPlayers).filter(id => updatedPlayers[id].diceCount > 0);
-                        if (remaining.length === 1) {
+                        const onlyHostRemains = remaining.length === 1 && remaining[0] === currentRoom?.creator_id;
+                        if (remaining.length === 1 && !onlyHostRemains) {
                             const winnerName = presences[remaining[0]]?.[0]?.name || 'O Vencedor';
                             roundMessage += `<br><br><strong class="text-amber-400 text-xl">${escapeHtml(winnerName.toUpperCase())} É O VENCEDOR!</strong>`;
                             roundSummary += ` ${winnerName} venceu a partida!`;
                         }
 
-                        await updateAndBroadcastGameState({
+                        let revealedState = {
                             ...gameState,
                             players: updatedPlayers,
                             roundInfo: { ...roundInfo, phase: 'reveal', loser, losers, actualQuantity, message: roundMessage, roundSummary }
-                        }, true, 'round_reveal');
+                        };
+                        if (onlyHostRemains) {
+                            revealedState = closeRoomForInsufficientPlayers(revealedState);
+                            roundMessage += '<br><br>A sala foi encerrada: restou apenas o anfitrião e não há jogadores suficientes.';
+                            revealedState.roundInfo.message = roundMessage;
+                        }
+                        await updateAndBroadcastGameState(revealedState, !revealedState.roomClosed, onlyHostRemains ? 'room_closed' : 'round_reveal');
                     }, 2200);
                 }
 
@@ -1258,46 +1362,587 @@
                     participantsList.appendChild(li);
                 });
             }
+            renderRoomLobbyHistory();
             if (!settingsModal.classList.contains('hidden')) populateRoomInfo();
             renderRoomUI();
+            saveActiveRoomSession();
         }
 
-        function applyRoomEvent(roomEvent) {
-            if (!gameState || !roomEvent || !['left', 'returned'].includes(roomEvent.action)) return;
-            const roomEvents = Array.isArray(gameState.roomEvents) ? gameState.roomEvents : [];
-            if (roomEvents.some(event => event.id === roomEvent.id)) return;
-            gameState = { ...gameState, roomEvents: [...roomEvents, roomEvent] };
-            renderGameUI();
-        }
-
-        function recordRoomEvent(action, playerId, playerName) {
-            if (!gameState) return;
-            const roomEvent = { id: crypto.randomUUID(), action, playerId, playerName };
-            applyRoomEvent(roomEvent);
-            currentRoomChannel?.send({
-                type: 'broadcast',
-                event: 'room_event_update',
-                payload: { roomEvent }
+        function renderRoomLobbyHistory() {
+            const container = document.getElementById('room-lobby-history');
+            if (!container) return;
+            container.replaceChildren();
+            roomEventHistory.forEach(roomEvent => {
+                const entry = document.createElement('p');
+                entry.className = 'rounded bg-[#4a2c2a] bg-opacity-80 p-2 text-sm text-[#f3e9d2]';
+                entry.textContent = `${roomEvent.playerName}: ${roomEvent.action === 'host_changed' ? 'agora é o anfitrião.' : roomEvent.action === 'left' ? 'saiu da sala.' : roomEvent.action === 'disconnected' ? 'perdeu a conexão e tem 3 minutos para retornar.' : 'retornou à sala.'}`;
+                container.appendChild(entry);
             });
         }
 
+        function addRoomEventToState(state, action, playerId, playerName) {
+            return {
+                ...state,
+                roomEvents: [
+                    ...(Array.isArray(state.roomEvents) ? state.roomEvents : []),
+                    { id: crypto.randomUUID(), action, playerId, playerName }
+                ]
+            };
+        }
+
+        function removePlayerFromState(state, playerId, playerName, eventType = 'left') {
+            if (!state?.players?.[playerId]) return state;
+            const players = { ...state.players, [playerId]: { ...state.players[playerId], diceCount: 0, dice: [] } };
+            const turnOrder = state.turnOrder.filter(id => id !== playerId);
+            const registeredPlayerIds = (state.registeredPlayerIds || []).filter(id => id !== playerId);
+            const hostSuccessionOrder = (state.hostSuccessionOrder || []).filter(id => id !== playerId);
+            const disconnectedPlayers = { ...(state.disconnectedPlayers || {}) };
+            delete disconnectedPlayers[playerId];
+            const currentPlayer = state.currentPlayer === playerId
+                ? getNextPlayerId(turnOrder, players, playerId)
+                : state.currentPlayer;
+            return addRoomEventToState({
+                ...state,
+                players,
+                turnOrder,
+                registeredPlayerIds,
+                hostSuccessionOrder,
+                disconnectedPlayers,
+                currentPlayer
+            }, eventType, playerId, playerName);
+        }
+
+        function closeRoomForInsufficientPlayers(state) {
+            const activePlayers = state.turnOrder.filter(id => state.players[id]?.diceCount > 0);
+            if (activePlayers.length > 1) return state;
+            const message = 'A sala foi encerrada automaticamente por falta de jogadores. É necessário ter pelo menos dois jogadores para continuar.';
+            const closedState = {
+                ...state,
+                roomClosed: { reason: 'insufficient_players', message }
+            };
+            return addRoomEventToState(closedState, 'closed', null, message);
+        }
+
+        async function removePlayerFromGame(playerId, playerName, eventType = 'left') {
+            if (!gameState?.players?.[playerId]) return;
+            clearTimeout(disconnectTimers.get(playerId));
+            disconnectTimers.delete(playerId);
+            roomRemovedPlayerIds = [...new Set([...roomRemovedPlayerIds, playerId])];
+            let nextState = closeRoomForInsufficientPlayers(removePlayerFromState(gameState, playerId, playerName, eventType));
+            await updateAndBroadcastGameState(nextState, !nextState.roomClosed, nextState.roomClosed ? 'room_closed' : 'player_left');
+
+            if (nextState.roomClosed) {
+                clearActiveRoomSession();
+                document.getElementById('room-closed-message').textContent = nextState.roomClosed.message;
+                document.getElementById('room-closed-overlay').classList.remove('hidden');
+            }
+        }
+
+        function startDisconnectGracePeriod(playerId, playerName) {
+            if (!gameState?.registeredPlayerIds?.includes(playerId) || gameState.disconnectedPlayers?.[playerId]) return;
+            const expiresAt = Date.now() + RECONNECT_GRACE_MS;
+            const disconnectedPlayers = {
+                ...(gameState.disconnectedPlayers || {}),
+                [playerId]: { playerName, expiresAt }
+            };
+            recordRoomEvent('disconnected', playerId, playerName, { disconnectedPlayers });
+            scheduleDisconnectExpiry(playerId, playerName, expiresAt);
+        }
+
+        function clearDisconnectGracePeriod(playerId) {
+            clearTimeout(disconnectTimers.get(playerId));
+            disconnectTimers.delete(playerId);
+            if (!gameState?.disconnectedPlayers?.[playerId]) return;
+            const disconnectedPlayers = { ...gameState.disconnectedPlayers };
+            delete disconnectedPlayers[playerId];
+            recordRoomEvent('returned', playerId, participantName(playerId), { disconnectedPlayers });
+        }
+
+        function scheduleDisconnectExpiry(playerId, playerName, expiresAt) {
+            clearTimeout(disconnectTimers.get(playerId));
+            const delay = Math.max(0, expiresAt - Date.now());
+            const timer = setTimeout(() => {
+                if (!gameState?.disconnectedPlayers?.[playerId] || gameState.disconnectedPlayers[playerId].expiresAt > Date.now()) return;
+                removePlayerFromGame(playerId, playerName, 'timed_out');
+            }, delay);
+            disconnectTimers.set(playerId, timer);
+        }
+
+        function markRoomMemberDisconnected(playerId, playerName) {
+            if (!roomRoster[playerId] || roomDisconnectedPlayers[playerId]) return;
+            const expiresAt = Date.now() + RECONNECT_GRACE_MS;
+            roomDisconnectedPlayers = {
+                ...roomDisconnectedPlayers,
+                [playerId]: { playerName, expiresAt }
+            };
+            recordRoomEvent('disconnected', playerId, playerName, { roomDisconnectedPlayers });
+            scheduleRoomMemberExpiry(playerId, playerName, expiresAt);
+        }
+
+        function scheduleRoomMemberExpiry(playerId, playerName, expiresAt) {
+            clearTimeout(disconnectTimers.get(playerId));
+            const timer = setTimeout(() => {
+                if (!roomDisconnectedPlayers[playerId] || roomDisconnectedPlayers[playerId].expiresAt > Date.now()) return;
+                const nextDisconnected = { ...roomDisconnectedPlayers };
+                delete nextDisconnected[playerId];
+                const nextRoster = { ...roomRoster };
+                delete nextRoster[playerId];
+                const nextRemovedPlayerIds = [...new Set([...roomRemovedPlayerIds, playerId])];
+                recordRoomEvent('timed_out', playerId, playerName, {
+                    roomDisconnectedPlayers: nextDisconnected,
+                    roomRoster: nextRoster,
+                    roomRemovedPlayerIds: nextRemovedPlayerIds
+                });
+            }, Math.max(0, expiresAt - Date.now()));
+            disconnectTimers.set(playerId, timer);
+        }
+
+        function clearRoomMemberGracePeriod(playerId, playerName) {
+            clearTimeout(disconnectTimers.get(playerId));
+            disconnectTimers.delete(playerId);
+            if (!roomDisconnectedPlayers[playerId]) return;
+            const nextDisconnected = { ...roomDisconnectedPlayers };
+            delete nextDisconnected[playerId];
+            recordRoomEvent('returned', playerId, playerName, { roomDisconnectedPlayers: nextDisconnected });
+        }
+
+        function applyRoomEvent(roomEvent, statePatch = {}) {
+            if (!roomEvent || !['left', 'returned', 'disconnected', 'timed_out', 'host_changed', 'closed'].includes(roomEvent.action)) return;
+            if (!gameState) {
+                if (!roomEventHistory.some(event => event.id === roomEvent.id)) roomEventHistory = [...roomEventHistory, roomEvent];
+                if (statePatch.roomRoster) roomRoster = statePatch.roomRoster;
+                if (statePatch.roomDisconnectedPlayers) roomDisconnectedPlayers = statePatch.roomDisconnectedPlayers;
+                if (statePatch.roomRemovedPlayerIds) roomRemovedPlayerIds = statePatch.roomRemovedPlayerIds;
+                renderRoomLobbyHistory();
+                saveActiveRoomSession();
+                return;
+            }
+            const roomEvents = Array.isArray(gameState.roomEvents) ? gameState.roomEvents : [];
+            const alreadyApplied = roomEvents.some(event => event.id === roomEvent.id);
+            gameState = {
+                ...gameState,
+                ...statePatch,
+                roomEvents: alreadyApplied ? roomEvents : [...roomEvents, roomEvent]
+            };
+            if (statePatch.roomRoster) roomRoster = statePatch.roomRoster;
+            if (statePatch.roomDisconnectedPlayers) roomDisconnectedPlayers = statePatch.roomDisconnectedPlayers;
+            if (statePatch.roomRemovedPlayerIds) roomRemovedPlayerIds = statePatch.roomRemovedPlayerIds;
+            renderGameUI();
+            saveActiveRoomSession();
+        }
+
+        async function removeRoomMemberPermanently(playerId, playerName) {
+            if (gameState?.players?.[playerId]) {
+                await removePlayerFromGame(playerId, playerName, 'left');
+                return;
+            }
+            const nextRoster = { ...roomRoster };
+            const nextDisconnected = { ...roomDisconnectedPlayers };
+            delete nextRoster[playerId];
+            delete nextDisconnected[playerId];
+            roomRemovedPlayerIds = [...new Set([...roomRemovedPlayerIds, playerId])];
+            recordRoomEvent('left', playerId, playerName, {
+                roomRoster: nextRoster,
+                roomDisconnectedPlayers: nextDisconnected,
+                roomRemovedPlayerIds
+            });
+            delete presences[playerId];
+            currentRoomChannel?.send({ event: 'presence_update', payload: presences });
+            handlePresenceSync(presences);
+        }
+
+        function recordRoomEvent(action, playerId, playerName, statePatch = {}) {
+            const roomEvent = { id: crypto.randomUUID(), action, playerId, playerName };
+            const eventMessage = {
+                type: 'broadcast',
+                event: 'room_event_update',
+                payload: { roomEvent, statePatch }
+            };
+            if (currentRoomChannel) currentRoomChannel.send(eventMessage);
+            else applyRoomEvent(roomEvent, statePatch);
+        }
+
         function handleRoomEventBroadcast({ payload }) {
-            applyRoomEvent(payload?.roomEvent);
+            applyRoomEvent(payload?.roomEvent, payload?.statePatch);
+        }
+
+        function showRoomClosed() {
+            if (!gameState?.roomClosed) return;
+            clearActiveRoomSession();
+            document.getElementById('room-closed-message').textContent = gameState.roomClosed.message;
+            document.getElementById('room-closed-overlay').classList.remove('hidden');
         }
 
         function handleRejectedJoin(message) {
             showToast(message);
+            clearActiveRoomSession();
             leaveRoomRealtime().then(() => {
                 currentRoom = null;
                 gameStarted = false;
                 gameState = null;
                 presences = {};
+                roomRoster = {};
+                roomDisconnectedPlayers = {};
+                roomRemovedPlayerIds = [];
                 setRoomViewMode(false);
                 showView('lobby-view');
             }, error => {
                 console.error('Não foi possível sair da sala recusada.', error);
                 showToast('Não foi possível desconectar da sala.');
             });
+        }
+
+        function waitForRoomSnapshotAfter(version, waitMs = 8000) {
+            const expiresAt = Date.now() + waitMs;
+            return new Promise(resolve => {
+                const check = () => {
+                    if (roomSnapshotVersion > version || Date.now() >= expiresAt) {
+                        resolve(roomSnapshotVersion > version);
+                        return;
+                    }
+                    setTimeout(check, 100);
+                };
+                check();
+            });
+        }
+
+        async function resumeActiveRoom(session) {
+            const roomCode = session.roomCode;
+            const retryDeadline = Date.now() + RECONNECT_GRACE_MS;
+            currentRoom = { room_code: roomCode, creator_id: session.hostId || null };
+            roomCodeDisplay.textContent = roomCode;
+            roomRoster = session.roomRoster || {};
+            roomDisconnectedPlayers = session.roomDisconnectedPlayers || {};
+            roomEventHistory = session.roomEventHistory || [];
+            roomRemovedPlayerIds = session.roomRemovedPlayerIds || [];
+            gameState = session.gameState || null;
+            gameStarted = Boolean(session.gameStarted);
+            presences = session.presences || {};
+            showView('room-view');
+            toggleLoading(true);
+
+            if (session.isHost) {
+                currentRoom.creator_id = currentUser.id;
+                const savedGameState = session.gameState || null;
+                gameState = savedGameState;
+                gameStarted = Boolean(session.gameStarted);
+                presences = { [currentUser.id]: [{ name: currentUser.user_metadata.name }] };
+                if (gameState) {
+                    let disconnectedPlayers = { ...(gameState.disconnectedPlayers || {}) };
+                    for (const id of gameState.turnOrder) {
+                        if (id === currentUser.id || gameState.players[id]?.diceCount <= 0 || disconnectedPlayers[id]) continue;
+                        const playerName = session.presences?.[id]?.[0]?.name || roomRoster[id] || 'Jogador';
+                        disconnectedPlayers[id] = { playerName, expiresAt: Date.now() + RECONNECT_GRACE_MS };
+                        gameState = addRoomEventToState({ ...gameState, disconnectedPlayers }, 'disconnected', id, playerName);
+                    }
+                    gameState = { ...gameState, disconnectedPlayers };
+                }
+                while (Date.now() < retryDeadline && currentRoom) {
+                    try {
+                        await connectToRoomChannel(roomCode, 1);
+                        saveActiveRoomSession();
+                        Object.entries(gameState?.disconnectedPlayers || {}).forEach(([id, disconnected]) => {
+                            scheduleDisconnectExpiry(id, disconnected.playerName, disconnected.expiresAt);
+                        });
+                        Object.entries(roomDisconnectedPlayers).forEach(([id, disconnected]) => {
+                            scheduleRoomMemberExpiry(id, disconnected.playerName, disconnected.expiresAt);
+                        });
+                        showView('room-view');
+                        renderRoomUI();
+                        if (gameState) renderGameUI();
+                        toggleLoading(false);
+                        return;
+                    } catch (error) {
+                        console.info('Tentando recuperar a sala como anfitrião.', error.message);
+                        await new Promise(resolve => setTimeout(resolve, 2000));
+                    }
+                }
+                clearActiveRoomSession();
+                await leaveRoomRealtime();
+                currentRoom = null;
+                gameState = null;
+                gameStarted = false;
+                showView('lobby-view');
+                toggleLoading(false);
+                showToast('O prazo de 3 minutos para reconectar terminou. Você saiu da sala.');
+                return;
+            }
+
+            const snapshotVersion = roomSnapshotVersion;
+            try {
+                await connectToRoomChannel(roomCode, 1);
+                if (await waitForRoomSnapshotAfter(snapshotVersion)) {
+                    hostLossDeadline = 0;
+                    clearTimeout(hostLossTimer);
+                    hostLossTimer = null;
+                    showView('room-view');
+                    renderRoomUI();
+                    if (gameState) renderGameUI();
+                    toggleLoading(false);
+                    return;
+                }
+            } catch (error) {
+                console.info('Aguardando a sala voltar a ficar disponível.', error.message);
+            }
+            if (!currentRoom) {
+                toggleLoading(false);
+                return;
+            }
+            if (!hostLossDeadline) hostLossDeadline = retryDeadline;
+            startHostLossGracePeriod();
+            startAutomaticReconnect();
+            showView('room-view');
+            renderRoomUI();
+            if (gameState) renderGameUI();
+            toggleLoading(false);
+        }
+
+        function startAutomaticReconnect() {
+            if (reconnectAttemptRunning || !currentRoom || !currentUser) return;
+            reconnectAttemptRunning = true;
+            const roomCode = currentRoom.room_code;
+            const retryDeadline = hostLossDeadline || Date.now() + RECONNECT_GRACE_MS;
+            void (async () => {
+                try {
+                    while (Date.now() < retryDeadline && currentRoom?.room_code === roomCode && !hostElectionStarted) {
+                        const snapshotVersion = roomSnapshotVersion;
+                        isRoomExitInProgress = true;
+                        await leaveRoomRealtime();
+                        isRoomExitInProgress = false;
+                        try {
+                            await connectToRoomChannel(roomCode, 1);
+                            if (await waitForRoomSnapshotAfter(snapshotVersion)) {
+                                hostLossDeadline = 0;
+                                clearTimeout(hostLossTimer);
+                                hostLossTimer = null;
+                                showView('room-view');
+                                renderRoomUI();
+                                if (gameState) renderGameUI();
+                                return;
+                            }
+                        } catch (error) {
+                            console.info('Tentativa de reconexão à sala falhou.', error.message);
+                        }
+                        if (currentRoom?.room_code !== roomCode) return;
+                        if (Date.now() < retryDeadline) {
+                            startHostLossGracePeriod();
+                            await new Promise(resolve => setTimeout(resolve, 2000));
+                        }
+                    }
+                } finally {
+                    isRoomExitInProgress = false;
+                    reconnectAttemptRunning = false;
+                }
+            })();
+        }
+
+        function registerRoomChannelListeners(roomCode) {
+            currentRoomChannel = createRoomChannel(roomCode);
+            currentRoomChannel.on('broadcast', { event: 'game_state_update' }, handleGameStateUpdateBroadcast);
+            currentRoomChannel.on('broadcast', { event: 'room_event_update' }, handleRoomEventBroadcast);
+            currentRoomChannel.on('broadcast', { event: 'host_migration' }, handleHostMigrationBroadcast);
+            currentRoomChannel.on('broadcast', { event: 'player_leave_request' }, handlePlayerLeaveRequest);
+            currentRoomChannel.on('broadcast', { event: 'room_closed' }, handleRoomClosedBroadcast);
+        }
+
+        async function connectToRoomChannel(roomCode, attempts = 1) {
+            let lastError;
+            for (let attempt = 0; attempt < attempts; attempt++) {
+                registerRoomChannelListeners(roomCode);
+                try {
+                    await currentRoomChannel.subscribe(() => {});
+                    return;
+                } catch (error) {
+                    lastError = error;
+                    await leaveRoomRealtime();
+                    if (attempt + 1 < attempts) await new Promise(resolve => setTimeout(resolve, 1500));
+                }
+            }
+            throw lastError;
+        }
+
+        function handlePlayerLeaveRequest({ payload }) {
+            const { playerId, playerName } = payload || {};
+            if (currentUser?.id !== currentRoom?.creator_id || !playerId ||
+                playerId === currentUser?.id || !presences[playerId]) return;
+            removeRoomMemberPermanently(playerId, playerName || participantName(playerId))
+                .then(() => hostConnections.get(playerId)?.send({ event: 'leave_ack' }))
+                .catch(error => {
+                    console.error('Não foi possível remover o jogador da partida.', error);
+                    showToast('Não foi possível registrar a saída do jogador.');
+                });
+        }
+
+        function handleRoomClosedBroadcast({ payload }) {
+            if (payload?.roomCode !== currentRoom?.room_code) return;
+            clearActiveRoomSession();
+            document.getElementById('room-closed-message').textContent = payload.message;
+            document.getElementById('room-closed-overlay').classList.remove('hidden');
+        }
+
+        function handleHostMigrationBroadcast({ payload }) {
+            if (!payload?.roomCode || payload.roomCode !== currentRoom?.room_code ||
+                payload.departingId === currentUser?.id || !payload.nextHostId) return;
+            void migrateToHost(payload).catch(error => {
+                console.error('Não foi possível trocar o anfitrião.', error);
+                showToast('Não foi possível reconectar à sala. Tente novamente pelo menu.');
+            });
+        }
+
+        async function migrateToHost(payload) {
+            roomMigrationInProgress = true;
+            clearTimeout(hostLossTimer);
+            gameState = payload.gameState;
+            gameStarted = payload.gameStarted;
+            presences = payload.presences || {};
+            roomEventHistory = payload.roomEventHistory || roomEventHistory;
+            roomRoster = payload.roomRoster || roomRoster;
+            roomDisconnectedPlayers = payload.roomDisconnectedPlayers || roomDisconnectedPlayers;
+            roomRemovedPlayerIds = payload.roomRemovedPlayerIds || roomRemovedPlayerIds;
+            currentRoom.creator_id = payload.nextHostId;
+            const roomCode = payload.roomCode;
+            await leaveRoomRealtime();
+            await new Promise(resolve => setTimeout(resolve, currentUser.id === payload.nextHostId ? 1200 : 2200));
+
+            if (currentUser.id === payload.nextHostId) {
+                presences = { [currentUser.id]: [{ name: currentUser.user_metadata.name }] };
+            }
+            await connectToRoomChannel(roomCode, 8);
+            roomMigrationInProgress = false;
+            if (currentUser.id === currentRoom.creator_id) {
+                Object.entries(gameState?.disconnectedPlayers || {}).forEach(([id, disconnected]) => {
+                    scheduleDisconnectExpiry(id, disconnected.playerName, disconnected.expiresAt);
+                });
+                Object.entries(roomDisconnectedPlayers).forEach(([id, disconnected]) => {
+                    scheduleRoomMemberExpiry(id, disconnected.playerName, disconnected.expiresAt);
+                });
+            }
+            if (gameState?.roomClosed) showRoomClosed();
+            else {
+                showView('room-view');
+                renderRoomUI();
+                if (gameState) renderGameUI();
+            }
+        }
+
+        function startHostLossGracePeriod() {
+            if (hostLossTimer || hostElectionStarted || roomMigrationInProgress || !currentRoom) return;
+            const oldHostId = currentRoom.creator_id;
+            if (!hostLossDeadline) hostLossDeadline = Date.now() + RECONNECT_GRACE_MS;
+            showToast('O anfitrião perdeu a conexão. A sala tentará se recuperar por 3 minutos.');
+            hostLossTimer = setTimeout(() => {
+                hostLossTimer = null;
+                hostLossDeadline = 0;
+                hostElectionStarted = true;
+                void startHostElection(oldHostId);
+            }, Math.max(0, hostLossDeadline - Date.now()));
+        }
+
+        async function startHostElection(oldHostId) {
+            if (currentRoom?.creator_id !== oldHostId || roomMigrationInProgress) return;
+            const activeIds = gameState
+                ? gameState.turnOrder.filter(id => gameState.players[id]?.diceCount > 0 && id !== oldHostId)
+                : Object.keys(roomRoster).filter(id => id !== oldHostId && !roomRemovedPlayerIds.includes(id));
+            const order = gameState
+                ? (gameState.hostSuccessionOrder || []).filter(id => activeIds.includes(id))
+                : activeIds.sort();
+            const rank = order.indexOf(currentUser.id);
+            if (rank < 0) {
+                clearActiveRoomSession();
+                isRoomExitInProgress = true;
+                await leaveRoomRealtime();
+                isRoomExitInProgress = false;
+                currentRoom = null;
+                gameState = null;
+                gameStarted = false;
+                showView('lobby-view');
+                showToast('O anfitrião não voltou e você não pode assumir a sala. Você saiu da partida.');
+                return;
+            }
+            roomMigrationInProgress = true;
+            await new Promise(resolve => setTimeout(resolve, rank * 15000));
+            if (currentRoom?.creator_id !== oldHostId) {
+                roomMigrationInProgress = false;
+                return;
+            }
+
+            const roomCode = currentRoom.room_code;
+            if (!gameState) {
+                const oldHostName = roomRoster[oldHostId] || 'Anfitrião';
+                roomRemovedPlayerIds = [...new Set([...roomRemovedPlayerIds, oldHostId])];
+                delete roomRoster[oldHostId];
+                delete roomDisconnectedPlayers[oldHostId];
+                roomEventHistory = [
+                    ...roomEventHistory,
+                    { id: crypto.randomUUID(), action: 'timed_out', playerId: oldHostId, playerName: oldHostName },
+                    { id: crypto.randomUUID(), action: 'host_changed', playerId: currentUser.id, playerName: currentUser.user_metadata.name }
+                ];
+                currentRoom.creator_id = currentUser.id;
+                presences = { [currentUser.id]: [{ name: currentUser.user_metadata.name }] };
+                await leaveRoomRealtime();
+                try {
+                    await connectToRoomChannel(roomCode, 8);
+                    roomMigrationInProgress = false;
+                    renderRoomUI();
+                    renderRoomLobbyHistory();
+                    saveActiveRoomSession();
+                    Object.entries(roomDisconnectedPlayers).forEach(([id, disconnected]) => {
+                        scheduleRoomMemberExpiry(id, disconnected.playerName, disconnected.expiresAt);
+                    });
+                    return;
+                } catch (error) {
+                    currentRoom.creator_id = oldHostId;
+                    roomMigrationInProgress = false;
+                    console.error('Não foi possível assumir a sala após a desconexão do anfitrião.', error);
+                    showToast('A sala não pôde ser recuperada.');
+                    return;
+                }
+            }
+            try {
+                await connectToRoomChannel(roomCode, 1);
+                roomMigrationInProgress = false;
+                showView('room-view');
+                renderRoomUI();
+                if (gameState) renderGameUI();
+                return;
+            } catch (error) {
+                console.info('O anfitrião anterior ainda não está disponível.', error.message);
+                if (currentUser.id !== order[rank]) {
+                    roomMigrationInProgress = false;
+                    return;
+                }
+            }
+
+            const oldState = gameState;
+            const oldHostName = presences[oldHostId]?.[0]?.name || 'Anfitrião';
+            let nextState = removePlayerFromState(oldState, oldHostId, oldHostName, 'timed_out');
+            currentRoom.creator_id = currentUser.id;
+            nextState = addRoomEventToState(nextState, 'host_changed', currentUser.id, currentUser.user_metadata.name);
+            nextState = closeRoomForInsufficientPlayers(nextState);
+            gameState = nextState;
+            gameStarted = !nextState.roomClosed;
+            presences = { [currentUser.id]: [{ name: currentUser.user_metadata.name }] };
+            await leaveRoomRealtime();
+            try {
+                await connectToRoomChannel(roomCode, 8);
+                roomMigrationInProgress = false;
+                if (nextState.roomClosed) showRoomClosed();
+                else {
+                    showView('room-view');
+                    renderRoomUI();
+                    renderGameUI();
+                }
+                Object.entries(gameState?.disconnectedPlayers || {}).forEach(([id, disconnected]) => {
+                    scheduleDisconnectExpiry(id, disconnected.playerName, disconnected.expiresAt);
+                });
+            } catch (error) {
+                currentRoom.creator_id = oldHostId;
+                gameState = oldState;
+                gameStarted = true;
+                roomMigrationInProgress = false;
+                console.error('Não foi possível assumir a sala após a desconexão do anfitrião.', error);
+                showToast('A sala não pôde ser recuperada.');
+            }
         }
 
         function createRoomChannel(roomCode) {
@@ -1343,24 +1988,66 @@
                             });
                             hostConnection.on('data', msg => {
                                 if (msg.event === 'room_snapshot') {
+                                    roomSnapshotVersion++;
                                     currentRoom.creator_id = msg.payload.creatorId;
                                     gameStarted = msg.payload.gameStarted;
                                     gameState = msg.payload.gameState;
                                     presences = msg.payload.presences;
+                                    roomEventHistory = msg.payload.roomEventHistory || [];
+                                    roomRoster = msg.payload.roomRoster || {};
+                                    roomDisconnectedPlayers = msg.payload.roomDisconnectedPlayers || {};
+                                    roomRemovedPlayerIds = msg.payload.roomRemovedPlayerIds || [];
+                                    hostLossDeadline = 0;
+                                    hostElectionStarted = false;
+                                    roomMigrationInProgress = false;
+                                    clearTimeout(hostLossTimer);
+                                    hostLossTimer = null;
                                     handlePresenceSync(presences);
-                                    if (gameState) renderGameUI();
+                                    if (gameState) {
+                                        renderGameUI();
+                                        showRoomClosed();
+                                    }
                                 } else if (msg.event === 'join_rejected') {
                                     handleRejectedJoin(msg.payload?.message || 'Esta partida já começou e não aceita novos jogadores.');
+                                } else if (msg.event === 'leave_ack') {
+                                    pendingLeaveResolve?.();
                                 } else if (msg.event === 'presence_update') {
                                     presences = msg.payload; handlePresenceSync(presences);
                                 } else dispatch(msg.event, msg.payload);
                             });
+                            hostConnection.on('close', () => {
+                                if (!roomMigrationInProgress && !isRoomExitInProgress) {
+                                    startHostLossGracePeriod();
+                                    startAutomaticReconnect();
+                                }
+                            });
                         });
                         peer.on('error', err => { clearTimeout(t); cb('ERROR'); reject(err); });
+                        peer.on('disconnected', () => {
+                            if (roomMigrationInProgress || isRoomExitInProgress) return;
+                            if (isHost) {
+                                try {
+                                    peer.reconnect();
+                                } catch (error) {
+                                    console.error('Não foi possível restabelecer a conexão do anfitrião.', error);
+                                }
+                            } else {
+                                startHostLossGracePeriod();
+                                startAutomaticReconnect();
+                            }
+                        });
                         if (isHost) {
                             peer.on('connection', conn => {
                                 let connectedPlayerId = null;
                                 conn.on('data', msg => {
+                                    if (msg.event === 'room_probe') {
+                                        conn.send({
+                                            event: 'room_probe_response',
+                                            payload: { open: !gameState?.roomClosed, roomCode }
+                                        });
+                                        setTimeout(() => conn.close(), 100);
+                                        return;
+                                    }
                                     if (msg.event === 'join') {
                                         const playerId = msg.payload?.id;
                                         const playerName = msg.payload?.name;
@@ -1368,11 +2055,25 @@
                                             ? gameState.registeredPlayerIds
                                             : [...new Set([...(gameState?.turnOrder || []), ...Object.keys(gameState?.players || {})])];
                                         const matchAlreadyStarted = Boolean(gameStarted || gameState?.registeredPlayerIds?.length || gameState?.gameWinner);
+                                        const disconnectedEntry = gameState?.disconnectedPlayers?.[playerId] || roomDisconnectedPlayers[playerId];
+                                        const graceExpired = disconnectedEntry && disconnectedEntry.expiresAt <= Date.now();
                                         if (typeof playerId !== 'string' || typeof playerName !== 'string' ||
-                                            (matchAlreadyStarted && !registeredPlayerIds.includes(playerId))) {
+                                            gameState?.roomClosed ||
+                                            roomRemovedPlayerIds.includes(playerId) ||
+                                            (matchAlreadyStarted && (!registeredPlayerIds.includes(playerId) || graceExpired))) {
+                                            if (graceExpired) removePlayerFromGame(playerId, playerName || disconnectedEntry.playerName, 'timed_out');
                                             conn.send({
                                                 event: 'join_rejected',
-                                                payload: { message: 'A partida já começou. Apenas jogadores que já estavam nela podem retornar.' }
+                                                payload: {
+                                                    roomClosed: Boolean(gameState?.roomClosed),
+                                                    message: gameState?.roomClosed
+                                                        ? 'Esta sala foi encerrada.'
+                                                        : roomRemovedPlayerIds.includes(playerId)
+                                                            ? 'Você saiu desta sala e não pode retornar.'
+                                                            : graceExpired
+                                                            ? 'O prazo de 3 minutos para retornar terminou.'
+                                                            : 'A partida já começou. Apenas jogadores que já estavam nela podem retornar.'
+                                                }
                                             });
                                             conn.close();
                                             return;
@@ -1384,10 +2085,45 @@
                                         hostConnections.set(playerId, conn);
                                         if (previousConnection && previousConnection !== conn) previousConnection.close();
                                         presences[playerId] = [{ name: playerName }];
-                                        if (wasAway && matchAlreadyStarted) recordRoomEvent('returned', playerId, playerName);
-                                        conn.send({ event: 'room_snapshot', payload: { creatorId: currentRoom.creator_id, presences, gameStarted, gameState } });
+                                        roomRoster = { ...roomRoster, [playerId]: playerName };
+                                        if (gameState?.disconnectedPlayers?.[playerId]) clearDisconnectGracePeriod(playerId);
+                                        else if (roomDisconnectedPlayers[playerId]) clearRoomMemberGracePeriod(playerId, playerName);
+                                        else if (wasAway && matchAlreadyStarted) {
+                                            recordRoomEvent('returned', playerId, playerName);
+                                        }
+                                        const snapshotPayload = {
+                                            creatorId: currentRoom.creator_id,
+                                            presences,
+                                            gameStarted,
+                                            gameState,
+                                            roomEventHistory,
+                                            roomRoster,
+                                            roomDisconnectedPlayers,
+                                            roomRemovedPlayerIds
+                                        };
+                                        conn.send({ event: 'room_snapshot', payload: snapshotPayload });
+                                        hostConnections.forEach((guestConnection, guestId) => {
+                                            if (guestId !== playerId && guestConnection.open) {
+                                                guestConnection.send({ event: 'room_snapshot', payload: snapshotPayload });
+                                            }
+                                        });
                                         sendToGuests({ event: 'presence_update', payload: presences });
                                         handlePresenceSync(presences);
+                                    } else if (msg.event === 'player_leave_request') {
+                                        if (msg.payload?.playerId === connectedPlayerId) {
+                                            void removeRoomMemberPermanently(
+                                                connectedPlayerId,
+                                                msg.payload?.playerName || presences[connectedPlayerId]?.[0]?.name || 'Jogador'
+                                            )
+                                                .then(() => conn.send({ event: 'leave_ack' }))
+                                                .catch(error => {
+                                                    console.error('Não foi possível registrar a saída da sala.', error);
+                                                    showToast('Não foi possível registrar sua saída.');
+                                                });
+                                        }
+                                    } else if (msg.event === 'host_migration' || msg.event === 'room_closed') {
+                                        dispatch(msg.event, msg.payload);
+                                        sendToGuests(msg);
                                     } else {
                                         dispatch(msg.event, msg.payload);
                                         sendToGuests(msg);
@@ -1398,8 +2134,10 @@
                                     const playerName = presences[connectedPlayerId]?.[0]?.name || 'Jogador';
                                     hostConnections.delete(connectedPlayerId);
                                     delete presences[connectedPlayerId];
-                                    if (gameState?.registeredPlayerIds?.includes(connectedPlayerId)) {
-                                        recordRoomEvent('left', connectedPlayerId, playerName);
+                                    if (!isRoomExitInProgress && gameState?.registeredPlayerIds?.includes(connectedPlayerId)) {
+                                        startDisconnectGracePeriod(connectedPlayerId, playerName);
+                                    } else if (!isRoomExitInProgress && roomRoster[connectedPlayerId]) {
+                                        markRoomMemberDisconnected(connectedPlayerId, playerName);
                                     }
                                     sendToGuests({ event: 'presence_update', payload: presences });
                                     handlePresenceSync(presences);
@@ -1413,7 +2151,12 @@
 
         async function leaveRoomRealtime() {
             if (botTimerId) { clearTimeout(botTimerId); botTimerId = null; }
-            if (!currentRoomChannel) return;
+            if (!reconnectAttemptRunning) {
+                clearTimeout(hostLossTimer);
+                hostLossTimer = null;
+            }
+            disconnectTimers.forEach(timer => clearTimeout(timer));
+            disconnectTimers.clear();
             try { peer?.destroy(); } finally {
                 currentRoomChannel = null; peer = null; hostConnection = null; hostConnections.clear();
             }
@@ -1449,13 +2192,15 @@
             toggleLoading(true);
             try {
                 isBotGame = false; botIds = [];
+                roomEventHistory = [];
+                roomRoster = { [currentUser.id]: currentUser.user_metadata.name };
+                roomDisconnectedPlayers = {};
+                roomRemovedPlayerIds = [];
                 const code = generateRoomCode();
                 currentRoom = { room_code: code, creator_id: currentUser.id };
                 roomCodeDisplay.textContent = code;
-                currentRoomChannel = createRoomChannel(code);
-                currentRoomChannel.on('broadcast', { event: 'game_state_update' }, handleGameStateUpdateBroadcast);
-                currentRoomChannel.on('broadcast', { event: 'room_event_update' }, handleRoomEventBroadcast);
-                await currentRoomChannel.subscribe(() => {});
+                saveActiveRoomSession();
+                await connectToRoomChannel(code);
                 showView('room-view');
                 renderRoomUI();
             } finally {
@@ -1470,12 +2215,14 @@
             toggleLoading(true);
             try {
                 isBotGame = false; botIds = [];
+                roomEventHistory = [];
+                roomRoster = {};
+                roomDisconnectedPlayers = {};
+                roomRemovedPlayerIds = [];
                 currentRoom = { room_code: code, creator_id: null };
                 roomCodeDisplay.textContent = code;
-                currentRoomChannel = createRoomChannel(code);
-                currentRoomChannel.on('broadcast', { event: 'game_state_update' }, handleGameStateUpdateBroadcast);
-                currentRoomChannel.on('broadcast', { event: 'room_event_update' }, handleRoomEventBroadcast);
-                await currentRoomChannel.subscribe(() => {});
+                saveActiveRoomSession();
+                await connectToRoomChannel(code);
                 showView('room-view');
                 renderRoomUI();
             } finally {
@@ -1483,11 +2230,130 @@
             }
         });
 
-        async function leaveRoom() {
+        function pickNextHost() {
+            const candidates = Object.keys(presences).filter(id =>
+                id !== currentUser.id && (!gameState || gameState.players[id]?.diceCount > 0)
+            );
+            return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : null;
+        }
+
+        async function handoffHost(permanent) {
+            const nextHostId = pickNextHost();
+            if (!nextHostId) {
+                if (gameState) {
+                    let closedState = permanent
+                        ? removePlayerFromState(gameState, currentUser.id, currentUser.user_metadata.name, 'left')
+                        : gameState;
+                    closedState = closeRoomForInsufficientPlayers(closedState);
+                    await updateAndBroadcastGameState(closedState, false, 'room_closed');
+                    showRoomClosed();
+                } else {
+                    currentRoomChannel.send({
+                        type: 'broadcast',
+                        event: 'room_closed',
+                        payload: { roomCode: currentRoom.room_code, message: 'A sala foi encerrada porque não há jogadores suficientes.' }
+                    });
+                }
+                return;
+            }
+
+            let nextState = gameState;
+            if (nextState && permanent) {
+                roomRemovedPlayerIds = [...new Set([...roomRemovedPlayerIds, currentUser.id])];
+                const nextRoster = { ...roomRoster };
+                const nextDisconnected = { ...roomDisconnectedPlayers };
+                delete nextRoster[currentUser.id];
+                delete nextDisconnected[currentUser.id];
+                roomRoster = nextRoster;
+                roomDisconnectedPlayers = nextDisconnected;
+                nextState = removePlayerFromState(nextState, currentUser.id, currentUser.user_metadata.name, 'left');
+            } else if (nextState) {
+                const expiresAt = Date.now() + RECONNECT_GRACE_MS;
+                roomDisconnectedPlayers = {
+                    ...roomDisconnectedPlayers,
+                    [currentUser.id]: { playerName: currentUser.user_metadata.name, expiresAt }
+                };
+                nextState = {
+                    ...nextState,
+                    disconnectedPlayers: {
+                        ...(nextState.disconnectedPlayers || {}),
+                        [currentUser.id]: { playerName: currentUser.user_metadata.name, expiresAt }
+                    }
+                };
+                nextState = addRoomEventToState(nextState, 'disconnected', currentUser.id, currentUser.user_metadata.name);
+            }
+
+            if (nextState) {
+                nextState = addRoomEventToState(nextState, 'host_changed', nextHostId, presences[nextHostId]?.[0]?.name || 'Jogador');
+                nextState = closeRoomForInsufficientPlayers(nextState);
+            } else {
+                const action = permanent ? 'left' : 'disconnected';
+                roomEventHistory = [...roomEventHistory, { id: crypto.randomUUID(), action, playerId: currentUser.id, playerName: currentUser.user_metadata.name }];
+                const nextRoster = { ...roomRoster };
+                const nextDisconnected = { ...roomDisconnectedPlayers };
+                if (permanent) {
+                    delete nextRoster[currentUser.id];
+                    delete nextDisconnected[currentUser.id];
+                    roomRemovedPlayerIds = [...new Set([...roomRemovedPlayerIds, currentUser.id])];
+                } else {
+                    nextDisconnected[currentUser.id] = {
+                        playerName: currentUser.user_metadata.name,
+                        expiresAt: Date.now() + RECONNECT_GRACE_MS
+                    };
+                }
+                roomRoster = nextRoster;
+                roomDisconnectedPlayers = nextDisconnected;
+                roomEventHistory = [...roomEventHistory, { id: crypto.randomUUID(), action: 'host_changed', playerId: nextHostId, playerName: presences[nextHostId]?.[0]?.name || 'Jogador' }];
+            }
+
+            const nextPresences = { ...presences };
+            delete nextPresences[currentUser.id];
+            currentRoomChannel.send({
+                type: 'broadcast',
+                event: 'host_migration',
+                payload: {
+                    roomCode: currentRoom.room_code,
+                    departingId: currentUser.id,
+                    nextHostId,
+                    gameStarted: Boolean(gameStarted && !nextState?.roomClosed),
+                    gameState: nextState,
+                    presences: nextPresences,
+                    roomEventHistory,
+                    roomRoster,
+                    roomDisconnectedPlayers,
+                    roomRemovedPlayerIds
+                }
+            });
+            await new Promise(resolve => setTimeout(resolve, 1200));
+        }
+
+        async function leaveRoom(permanent = true) {
             playSound('leave-room-sound');
+            if (!currentRoom) return;
+            isRoomExitInProgress = true;
+            const roomCode = currentRoom.room_code;
+            const isHost = currentUser?.id === currentRoom.creator_id;
+            if (isHost && !isBotGame && currentRoomChannel && !gameState?.roomClosed) {
+                await handoffHost(permanent);
+            } else if (permanent && !isHost && currentRoomChannel && hostConnection?.open && !gameState?.roomClosed) {
+                const leaveAck = new Promise(resolve => { pendingLeaveResolve = resolve; });
+                currentRoomChannel.send({
+                    type: 'broadcast',
+                    event: 'player_leave_request',
+                    payload: { playerId: currentUser.id, playerName: currentUser.user_metadata.name }
+                });
+                await Promise.race([leaveAck, new Promise(resolve => setTimeout(resolve, 2000))]);
+                pendingLeaveResolve = null;
+            }
             await leaveRoomRealtime();
+            if (permanent) clearActiveRoomSession();
+            isRoomExitInProgress = false;
             isBotGame = false; botIds = [];
             currentRoom = null; gameStarted = false; gameState = null; presences = {};
+            roomEventHistory = [];
+            roomRoster = {};
+            roomDisconnectedPlayers = {};
+            roomRemovedPlayerIds = [];
             lastRenderedBidCount = 0;
             setRoomViewMode(false);
             showView('lobby-view');
@@ -1496,7 +2362,8 @@
         leaveRoomBtn.addEventListener('click', leaveRoom);
         backToLobbyBtn.addEventListener('click', leaveRoom);
         const finalLeaveRoomBtn = document.getElementById('final-leave-room-btn');
-        finalLeaveRoomBtn.addEventListener('click', leaveRoom);
+        finalLeaveRoomBtn.addEventListener('click', () => leaveRoom(true));
+        document.getElementById('room-closed-leave-btn').addEventListener('click', () => leaveRoom(true));
 
         function updateBidUI() {
             bidQuantityDisplay.textContent = currentBidInput.quantity;
@@ -1584,7 +2451,7 @@
             settingsModal.classList.remove('hidden');
         });
         closeModalBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
-        modalLogoutBtn.addEventListener('click', () => { settingsModal.classList.add('hidden'); leaveRoom(); });
+        modalLogoutBtn.addEventListener('click', () => { settingsModal.classList.add('hidden'); leaveRoom(true); });
         endGameBtn.addEventListener('click', async () => {
             settingsModal.classList.add('hidden');
             await updateAndBroadcastGameState(null, false);
@@ -1602,7 +2469,12 @@
             localStorage.setItem('player-name', name);
             currentUser = createPlayer(name);
             welcomeMessage.textContent = `Bem-vindo, ${name}`;
-            showView('lobby-view');
+            const activeRoomSession = loadActiveRoomSession();
+            if (activeRoomSession) {
+                void resumeActiveRoom(activeRoomSession);
+            } else {
+                showView('lobby-view');
+            }
         });
 
         logoutBtn.addEventListener('click', () => { currentUser = null; showView('auth-view'); });
@@ -1613,7 +2485,16 @@
 
         const savedName = localStorage.getItem('player-name');
         if (savedName) playerNameInput.value = savedName;
-        showView(savedName ? 'auth-view' : 'initial-view');
+        if (savedName) {
+            currentUser = createPlayer(savedName);
+            welcomeMessage.textContent = `Bem-vindo, ${savedName}`;
+            const activeRoomSession = loadActiveRoomSession();
+            if (activeRoomSession) void resumeActiveRoom(activeRoomSession);
+            else showView('auth-view');
+        } else {
+            showView('initial-view');
+        }
+        window.addEventListener('beforeunload', saveActiveRoomSession);
         toggleLoading(false);
     </script>
 </body>
