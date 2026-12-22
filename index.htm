@@ -357,7 +357,7 @@
                 </div>
 
                 <div id="history-container" class="absolute left-0 right-0 overflow-hidden w-full px-4">
-                    <div class="w-full max-w-4xl h-full min-h-0 mx-auto flex flex-col gap-3 py-3">
+                    <div class="w-full max-w-4xl h-full min-h-0 mx-auto flex flex-col gap-1 py-1">
                         <div id="game-player-panel" class="flex-1 min-h-0 w-full p-3 rounded-lg bg-[#4a2c2a] border-2 border-[#e5a938] text-[#f3e9d2] shadow-md flex flex-col">
                             <h3 class="font-bold text-center mb-2 font-title text-[#e5a938]">Jogadores</h3>
                             <div id="game-player-list" class="flex-1 min-h-0 space-y-2 overflow-y-auto pr-1"></div>
@@ -365,11 +365,11 @@
                         <div class="flex-none min-w-0">
                             <div id="history-messages" class="flex flex-col items-center justify-start"></div>
                         </div>
-                        <div id="play-turn-btn-container" class="hidden flex flex-none w-full flex-col items-center justify-center gap-2 p-2 rounded-lg bg-[#4a2c2a] border-2 border-[#e5a938] text-center">
-                            <button id="play-turn-btn" type="button" class="bg-[#e5a938] text-[#4a2c2a] font-bold py-2 px-10 rounded-xl shadow-xl border-b-4 border-[#c08e2a] transition-transform transform hover:scale-105 font-title text-xl">
+                        <div id="play-turn-btn-container" class="hidden flex flex-none w-full flex-col items-center justify-center gap-1 p-1 rounded-lg bg-[#4a2c2a] border-2 border-[#e5a938] text-center">
+                            <button id="play-turn-btn" type="button" class="bg-[#e5a938] text-[#4a2c2a] font-bold py-1 px-8 rounded-xl shadow-xl border-b-4 border-[#c08e2a] transition-transform transform hover:scale-105 font-title text-lg">
                                 Jogar
                             </button>
-                            <p id="spectator-watch-message" class="hidden text-base sm:text-lg font-bold text-[#e5a938]" role="status" aria-live="polite">
+                            <p id="spectator-watch-message" class="hidden text-sm sm:text-base font-bold text-[#e5a938]" role="status" aria-live="polite">
                                 Você foi eliminado e está apenas assistindo à partida.
                             </p>
                         </div>
@@ -1284,41 +1284,41 @@
             lastRenderedBidCount = bids.length;
 
             const currentMove = document.createElement('div');
-            currentMove.className = `w-full max-w-md p-3 rounded-lg bg-white shadow-sm border-2 border-[#e5a938] text-[#4a2c2a] text-center${isNewBid ? ' animate-bid-drop-in' : ''}`;
+            currentMove.className = `w-full max-w-md p-2 rounded-lg bg-white shadow-sm border-2 border-[#e5a938] text-[#4a2c2a] text-center${isNewBid ? ' animate-bid-drop-in' : ''}`;
 
             const roundPhase = gameState?.roundInfo?.phase;
             if (roundPhase === 'challenged' || roundPhase === 'exact_bid') {
                 const actionTakerName = participantName(gameState.roundInfo.actionTaker);
                 const bidderName = participantName(gameState.roundInfo.bidder);
                 const actionName = document.createElement('p');
-                actionName.className = 'text-lg sm:text-xl font-bold';
+                actionName.className = 'text-base sm:text-lg font-bold';
                 actionName.textContent = `${actionTakerName} ${roundPhase === 'exact_bid' ? 'cravou a aposta de' : 'duvidou da aposta de'} ${bidderName}`;
                 currentMove.appendChild(actionName);
                 if (gameState.currentBid) {
                     const bidValue = document.createElement('div');
-                    bidValue.className = 'flex items-center justify-center gap-2 mt-2';
-                    bidValue.innerHTML = `<span class="font-bold text-2xl text-gray-900">${gameState.currentBid.quantity} x</span>${diceSVGTags[gameState.currentBid.face].replace('class="w-8 h-8"', 'class="w-10 h-10"')}`;
+                    bidValue.className = 'flex items-center justify-center gap-2 mt-1';
+                    bidValue.innerHTML = `<span class="font-bold text-xl text-gray-900">${gameState.currentBid.quantity} x</span>${diceSVGTags[gameState.currentBid.face]}`;
                     currentMove.appendChild(bidValue);
                 }
             } else if (latestBid) {
                 const bidderName = presences[latestBid.playerId]?.[0]?.name || 'Jogador';
                 const actionName = document.createElement('p');
-                actionName.className = 'text-lg sm:text-xl font-bold';
+                actionName.className = 'text-base sm:text-lg font-bold';
                 actionName.textContent = `${bidderName} Apostou:`;
                 const bidValue = document.createElement('div');
-                bidValue.className = 'flex items-center justify-center gap-2 mt-2';
-                bidValue.innerHTML = `<span class="font-bold text-2xl text-gray-900">${latestBid.quantity} x</span>${diceSVGTags[latestBid.face].replace('class="w-8 h-8"', 'class="w-10 h-10"')}`;
+                bidValue.className = 'flex items-center justify-center gap-2 mt-1';
+                bidValue.innerHTML = `<span class="font-bold text-xl text-gray-900">${latestBid.quantity} x</span>${diceSVGTags[latestBid.face]}`;
                 currentMove.append(actionName, bidValue);
             } else {
                 const emptyAction = document.createElement('p');
-                emptyAction.className = 'text-lg sm:text-xl font-bold';
+                emptyAction.className = 'text-base sm:text-lg font-bold';
                 emptyAction.textContent = 'Nenhum lance ainda';
                 currentMove.appendChild(emptyAction);
             }
 
             if (roundPhase !== 'challenged' && roundPhase !== 'exact_bid' && roundPhase !== 'reveal' && currentPlayer) {
                 const turnName = document.createElement('p');
-                turnName.className = 'mt-2 text-base sm:text-lg font-bold';
+                turnName.className = 'mt-1 text-sm sm:text-base font-bold';
                 turnName.textContent = currentUser.id === currentPlayer
                     ? 'É a sua vez'
                     : `É a vez de ${participantName(currentPlayer)}`;
