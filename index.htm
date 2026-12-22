@@ -13,13 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
     <style>
-        /* Bloqueia pull-to-refresh e rolagem elástica em Android, iPhone (iOS) e navegadores touch */
-        html, body {
-            overscroll-behavior: none;
-            overscroll-behavior-y: none;
-            -webkit-overflow-scrolling: auto;
-        }
-        #history-container, #all-dice-reveal, #lobby-wait-content, #settings-modal > div {
+        #all-dice-reveal, #lobby-wait-content, #settings-modal > div {
             overscroll-behavior: contain;
         }
         #history-container {
@@ -33,6 +27,12 @@
             height: 100vh;
             height: 100dvh;
             padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1.5rem);
+        }
+        #main-container.game-viewport {
+            height: 100vh;
+            height: 100svh;
+            min-height: 100vh;
+            min-height: 100svh;
         }
         .loader {
             border-top-color: #e5a938;
@@ -531,43 +531,6 @@
             }
         }, { capture: true });
 
-        // Bloqueia gesto de puxar para atualizar (pull-to-refresh) no topo em Android e iPhone
-        let touchStartY = 0;
-        let touchStartScrollTop = 0;
-        let touchScrollableEl = null;
-
-        function findScrollableAncestor(el) {
-            let cur = el;
-            while (cur && cur !== document.body && cur !== document.documentElement) {
-                const style = window.getComputedStyle(cur);
-                const overflowY = style.overflowY;
-                if ((overflowY === 'auto' || overflowY === 'scroll') && cur.scrollHeight > cur.clientHeight) {
-                    return cur;
-                }
-                cur = cur.parentElement;
-            }
-            return null;
-        }
-
-        document.addEventListener('touchstart', (e) => {
-            if (!e.touches || e.touches.length !== 1) return;
-            touchStartY = e.touches[0].clientY;
-            touchScrollableEl = findScrollableAncestor(e.target);
-            touchStartScrollTop = touchScrollableEl ? touchScrollableEl.scrollTop : (window.scrollY || document.documentElement.scrollTop || 0);
-        }, { passive: true });
-
-        document.addEventListener('touchmove', (e) => {
-            if (!e.touches || e.touches.length !== 1) return;
-            const currentY = e.touches[0].clientY;
-            const pullingDown = currentY > touchStartY;
-            const atTop = touchScrollableEl
-                ? (touchScrollableEl.scrollTop <= 0 && touchStartScrollTop <= 0)
-                : ((window.scrollY || document.documentElement.scrollTop || 0) <= 0 && touchStartScrollTop <= 0);
-            if (pullingDown && atTop) {
-                e.preventDefault();
-            }
-        }, { passive: false });
-
         // Aviso nativo ao tentar fechar/recarregar a aba durante partida ativa
         window.addEventListener('beforeunload', (e) => {
             if (gameStarted || currentRoom) {
@@ -985,16 +948,16 @@
             toastTimeout = setTimeout(() => toastNotification.classList.add('hidden'), 3000);
         }
 
-        function setRoomViewMode(isFullScreen) {
+        function setRoomViewMode(isGameView) {
             const mc = mainContainer.classList;
             const body = pageBody.classList;
-            logoContainer.classList.toggle('hidden', isFullScreen);
-            if (isFullScreen) {
+            logoContainer.classList.toggle('hidden', isGameView);
+            if (isGameView) {
                 mc.remove('md:min-h-0', 'md:h-auto', 'md:max-w-4xl', 'p-4', 'md:p-10', 'md:border-4', 'md:rounded-lg', 'md:shadow-xl');
                 body.remove('md:items-center', 'md:justify-center');
-                mc.add('h-screen', 'w-full', 'p-0');
+                mc.add('game-viewport', 'w-full', 'p-0');
             } else {
-                mc.remove('h-screen', 'p-0');
+                mc.remove('game-viewport', 'p-0');
                 mc.add('md:min-h-0', 'md:h-auto', 'md:max-w-4xl', 'p-4', 'md:p-10', 'md:border-4', 'md:rounded-lg', 'md:shadow-xl');
                 body.add('md:items-center', 'md:justify-center');
             }
