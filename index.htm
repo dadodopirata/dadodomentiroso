@@ -596,9 +596,6 @@
                     <p class="font-bold">Jogadores:</p>
                     <ul id="modal-participants-list" class="list-disc list-inside space-y-1 mt-1"></ul>
                 </div>
-                <div id="modal-host-controls" class="space-y-2 mb-4 hidden">
-                    <button id="end-game-btn" type="button" class="w-full bg-[#990000] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#660000]">Finalizar Jogo</button>
-                </div>
                 <button id="modal-logout-btn" type="button" class="w-full bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mb-4 border-b-4 border-[#660000]">Sair da sala</button>
             </div>
         </div>
@@ -872,8 +869,6 @@
         const modalHostName = document.getElementById('modal-host-name');
         const modalParticipantsList = document.getElementById('modal-participants-list');
         const modalLogoutBtn = document.getElementById('modal-logout-btn');
-        const modalHostControls = document.getElementById('modal-host-controls');
-        const endGameBtn = document.getElementById('end-game-btn');
         const gameView = document.getElementById('game-view');
         const turnInfo = document.getElementById('turn-info');
         const playTurnBtnContainer = document.getElementById('play-turn-btn-container');
@@ -3195,10 +3190,6 @@
                 li.appendChild(name);
                 modalParticipantsList.appendChild(li);
             });
-            const currentPlayerState = gameState?.players?.[currentUser?.id];
-            const canUseHostControls = currentUser?.id === currentRoom?.creator_id &&
-                gameStarted && currentPlayerState?.diceCount > 0 && !gameState?.gameWinner && !gameState?.roomClosed;
-            modalHostControls.classList.toggle('hidden', !canUseHostControls);
             document.getElementById('modal-round-info').classList.toggle('hidden', !gameStarted);
             if (gameState) document.getElementById('modal-round-number').textContent = gameState.round;
         }
@@ -3323,10 +3314,6 @@
             if (e.target === notificationsModal) notificationsModal.classList.add('hidden');
         });
         modalLogoutBtn.addEventListener('click', () => { settingsModal.classList.add('hidden'); leaveRoom(true); });
-        endGameBtn.addEventListener('click', async () => {
-            settingsModal.classList.add('hidden');
-            await updateAndBroadcastGameState(null, false);
-        });
 
         document.getElementById('final-back-to-lobby-btn').addEventListener('click', () => leaveRoom(true));
 
