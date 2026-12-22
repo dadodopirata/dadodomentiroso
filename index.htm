@@ -2277,6 +2277,12 @@
         }
 
         async function resumeActiveRoom(session) {
+            if (session.gameStarted || session.gameState) {
+                clearActiveRoomSession();
+                showView('initial-view');
+                showToast('A partida já começou. Não é possível retornar a esta sala.');
+                return;
+            }
             const roomCode = session.roomCode;
             const retryDeadline = Date.now() + RECONNECT_GRACE_MS;
             currentRoom = { room_code: roomCode, creator_id: session.hostId || null };
@@ -2726,16 +2732,13 @@
                                         const playerId = msg.payload?.id;
                                         const playerName = msg.payload?.name;
                                         const avatar = normalizeProfileAvatar(msg.payload?.avatar);
-                                        const registeredPlayerIds = Array.isArray(gameState?.registeredPlayerIds)
-                                            ? gameState.registeredPlayerIds
-                                            : [...new Set([...(gameState?.turnOrder || []), ...Object.keys(gameState?.players || {})])];
                                         const matchAlreadyStarted = Boolean(gameStarted || gameState?.registeredPlayerIds?.length || gameState?.gameWinner);
                                         const disconnectedEntry = gameState?.disconnectedPlayers?.[playerId] || roomDisconnectedPlayers[playerId];
                                         const graceExpired = disconnectedEntry && disconnectedEntry.expiresAt <= Date.now();
                                         if (typeof playerId !== 'string' || typeof playerName !== 'string' ||
                                             gameState?.roomClosed ||
                                             roomRemovedPlayerIds.includes(playerId) ||
-                                            (matchAlreadyStarted && (!registeredPlayerIds.includes(playerId) || graceExpired))) {
+                                            matchAlreadyStarted) {
                                             if (graceExpired) removePlayerFromGame(playerId, playerName || disconnectedEntry.playerName, 'timed_out');
                                             conn.send({
                                                 event: 'join_rejected',
@@ -2745,9 +2748,11 @@
                                                         ? 'Esta sala foi encerrada.'
                                                         : roomRemovedPlayerIds.includes(playerId)
                                                             ? 'Você saiu desta sala e não pode retornar.'
+                                                            : matchAlreadyStarted
+                                                                ? 'A partida já começou. Não é possível retornar a esta sala.'
                                                             : graceExpired
                                                             ? 'O prazo de 3 minutos para retornar terminou.'
-                                                            : 'A partida já começou. Apenas jogadores que já estavam nela podem retornar.'
+                                                            : 'Não foi possível entrar nesta sala.'
                                                 }
                                             });
                                             conn.close();
