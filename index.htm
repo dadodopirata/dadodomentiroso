@@ -309,9 +309,12 @@
                     </button>
                 </div>
 
-                <!-- Histórico unificado (inclui o lance atual no topo da lista) -->
+                <!-- Lance atual da partida -->
                 <div id="history-container" class="absolute inset-0 pt-36 pb-[120px] overflow-y-auto w-full px-4">
-                    <div id="history-messages" class="space-y-4 min-h-full flex flex-col justify-start py-4"></div>
+                    <div id="history-messages" class="flex flex-col items-center justify-start pt-4"></div>
+                    <div id="game-notification-container" class="hidden w-full max-w-md mx-auto mt-3 p-3 rounded-lg bg-amber-100 border-2 border-amber-400 text-amber-950 text-center shadow-md">
+                        <p id="game-notification-text" class="text-sm sm:text-base font-bold"></p>
+                    </div>
                 </div>
 
                 <!-- Modal central sobreposto de ações do turno -->
@@ -683,6 +686,8 @@
         const myDiceDisplay = document.getElementById('my-dice-display');
         const historyMessages = document.getElementById('history-messages');
         const historyContainer = document.getElementById('history-container');
+        const gameNotificationContainer = document.getElementById('game-notification-container');
+        const gameNotificationText = document.getElementById('game-notification-text');
         const bidQuantityDisplay = document.getElementById('bid-quantity-display');
         const bidFaceDisplay = document.getElementById('bid-face-display');
         const increaseQuantityBtn = document.getElementById('increase-quantity-btn');
@@ -788,8 +793,24 @@
         }
 
         let toastTimeout;
+        let gameNotificationTimeout;
+        function setGameNotification(message) {
+            if (!message || !gameNotificationContainer || !gameNotificationText) return;
+            clearTimeout(gameNotificationTimeout);
+            gameNotificationText.textContent = message;
+            gameNotificationContainer.classList.remove('hidden');
+            gameNotificationTimeout = setTimeout(() => {
+                gameNotificationContainer.classList.add('hidden');
+            }, 4000);
+        }
+
         function showToast(message) {
             clearTimeout(toastTimeout);
+            if (gameStarted && gameView && !gameView.classList.contains('hidden')) {
+                toastNotification.classList.add('hidden');
+                setGameNotification(message);
+                return;
+            }
             toastMessage.textContent = message;
             toastNotification.classList.remove('hidden');
             toastTimeout = setTimeout(() => toastNotification.classList.add('hidden'), 3000);
@@ -1101,107 +1122,79 @@
 
             historyMessages.replaceChildren();
             const bidHistory = Array.isArray(gameState?.bidHistory) ? gameState.bidHistory : [];
-            const roomEvents = Array.isArray(gameState?.roomEvents) ? gameState.roomEvents : [];
             const bids = bidHistory.filter(item => item.type === 'bid');
             const isNewBid = bids.length > lastRenderedBidCount;
             const latestBid = bids[bids.length - 1];
             lastRenderedBidCount = bids.length;
 
-            const historyItems = [
-                ...roomEvents.map((item, index) => ({
-                    type: 'room_event',
-                    item,
-                    timestamp: Number.isFinite(item.createdAt) ? item.createdAt : 0,
-                    index
-                })),
-                ...bidHistory.map((item, index) => ({
-                    type: item.type,
-                    item,
-                    timestamp: Number.isFinite(item.createdAt) ? item.createdAt : 0,
-                    index
-                }))
-            ].sort((a, b) => b.timestamp - a.timestamp || b.index - a.index);
+            const currentMove = document.createElement('div');
+            currentMove.className = `w-full max-w-md p-4 rounded-lg bg-white shadow-sm border-2 border-[#e5a938] text-[#4a2c2a] text-center${isNewBid ? ' animate-bid-drop-in' : ''}`;
 
-            historyItems.forEach(historyItem => {
-                if (historyItem.type === 'room_event') {
-                    const roomEvent = historyItem.item;
-                    const eventMessage = document.createElement('div');
-                    eventMessage.className = 'p-2 rounded-lg w-full bg-amber-100 border border-amber-300 text-center text-amber-900 font-semibold';
-                    const messages = {
-                        left: `${roomEvent.playerName} saiu da sala e foi removido da partida.`,
-                        returned: `${roomEvent.playerName} retornou à sala.`,
-                        disconnected: `${roomEvent.playerName} perdeu a conexão e tem 3 minutos para voltar.`,
-                        timed_out: `${roomEvent.playerName} não voltou em 3 minutos e foi removido da partida.`,
-                        host_changed: `${roomEvent.playerName} agora é o anfitrião.`,
-                        game_ended: `O jogo se encerrou. ${roomEvent.playerName} venceu.`,
-                        closed: roomEvent.playerName
-                    };
-                    eventMessage.textContent = messages[roomEvent.action] || `${roomEvent.playerName}: ${roomEvent.action}.`;
-                    if (roomEvent.action === 'closed' || roomEvent.action === 'game_ended') {
-                        const leaveButton = document.createElement('button');
-                        leaveButton.type = 'button';
-                        leaveButton.className = 'mt-3 bg-green-700 hover:bg-green-800 text-white font-bold py-2 px-5 rounded-lg border-b-4 border-green-900';
-                        leaveButton.textContent = 'Sair da sala';
-                        leaveButton.addEventListener('click', () => leaveRoom(true));
-                        eventMessage.appendChild(document.createElement('br'));
-                        eventMessage.appendChild(leaveButton);
-                    }
-                    historyMessages.appendChild(eventMessage);
-                    return;
+            const roundPhase = gameState?.roundInfo?.phase;
+            if (roundPhase === 'challenged' || roundPhase === 'exact_bid') {
+                const actionTakerName = participantName(gameState.roundInfo.actionTaker);
+                const bidderName = participantName(gameState.roundInfo.bidder);
+                const actionName = document.createElement('p');
+                actionName.className = 'text-lg sm:text-xl font-bold';
+                actionName.textContent = `${actionTakerName} ${roundPhase === 'exact_bid' ? 'cravou a aposta de' : 'duvidou da aposta de'} ${bidderName}`;
+                currentMove.appendChild(actionName);
+                if (gameState.currentBid) {
+                    const bidValue = document.createElement('div');
+                    bidValue.className = 'flex items-center justify-center gap-2 mt-2';
+                    bidValue.innerHTML = `<span class="font-bold text-2xl text-gray-900">${gameState.currentBid.quantity} x</span>${diceSVGTags[gameState.currentBid.face].replace('class="w-8 h-8"', 'class="w-10 h-10"')}`;
+                    currentMove.appendChild(bidValue);
                 }
+            } else if (latestBid) {
+                const bidderName = presences[latestBid.playerId]?.[0]?.name || 'Jogador';
+                const actionName = document.createElement('p');
+                actionName.className = 'text-lg sm:text-xl font-bold';
+                actionName.textContent = `${bidderName} Apostou:`;
+                const bidValue = document.createElement('div');
+                bidValue.className = 'flex items-center justify-center gap-2 mt-2';
+                bidValue.innerHTML = `<span class="font-bold text-2xl text-gray-900">${latestBid.quantity} x</span>${diceSVGTags[latestBid.face].replace('class="w-8 h-8"', 'class="w-10 h-10"')}`;
+                currentMove.append(actionName, bidValue);
+            } else {
+                const emptyAction = document.createElement('p');
+                emptyAction.className = 'text-lg sm:text-xl font-bold';
+                emptyAction.textContent = 'Nenhum lance ainda';
+                currentMove.appendChild(emptyAction);
+            }
 
-                if (historyItem.type === 'status') {
-                    const statusMessage = document.createElement('div');
-                    statusMessage.className = 'p-2 rounded-lg w-full bg-amber-100 border border-amber-300 text-center text-amber-900 font-semibold';
-                    statusMessage.textContent = historyItem.item.message;
-                    historyMessages.appendChild(statusMessage);
-                    return;
-                }
+            if (roundPhase !== 'challenged' && roundPhase !== 'exact_bid' && roundPhase !== 'reveal' && currentPlayer) {
+                const turnName = document.createElement('p');
+                turnName.className = 'mt-3 pt-3 border-t border-[#d8c7a6] text-base sm:text-lg font-bold';
+                turnName.textContent = currentUser.id === currentPlayer
+                    ? 'É a sua vez'
+                    : `É a vez de ${participantName(currentPlayer)}`;
+                currentMove.appendChild(turnName);
+            }
 
-                if (historyItem.type !== 'bid') return;
-                const item = historyItem.item;
-                const msgDiv = document.createElement('div');
-                const bidderName = presences[item.playerId]?.[0]?.name || 'Jogador';
-                const isSelf = item.playerId === currentUser.id;
-                const dropClass = (isNewBid && item === latestBid) ? ' animate-bid-drop-in' : '';
-                msgDiv.className = `p-3 rounded-lg w-full ${isSelf ? 'bg-blue-100 border border-blue-200' : 'bg-white shadow-sm border border-gray-200'}${dropClass}`;
-                msgDiv.innerHTML = `<p class="text-lg font-semibold ${isSelf ? 'text-blue-800' : 'text-gray-800'}">${escapeHtml(bidderName)}:</p>
-                    <div class="flex items-center gap-2 mt-1">
-                        <span class="text-gray-600 text-lg">Apostou: </span>
-                        <span class="font-bold text-2xl text-gray-900">${item.quantity} x</span>
-                        ${diceSVGTags[item.face].replace('class="w-8 h-8"', 'class="w-10 h-10"')}
-                    </div>`;
-                historyMessages.appendChild(msgDiv);
-            });
+            historyMessages.appendChild(currentMove);
 
-            if (isSpectator) {
-                const spectatorPanel = document.createElement('div');
-                spectatorPanel.className = 'p-4 rounded-lg w-full bg-[#f3e9d2] border-2 border-[#e5a938] text-[#4a2c2a] shadow-md';
-                const spectatorTitle = document.createElement('p');
-                spectatorTitle.className = 'font-bold text-lg mb-3';
-                spectatorTitle.textContent = 'Resultados das rodadas';
-                spectatorPanel.appendChild(spectatorTitle);
-
-                const roundResults = Array.isArray(gameState.roundResults) ? [...gameState.roundResults].reverse() : [];
-                if (roundResults.length === 0) {
-                    const emptyMessage = document.createElement('p');
-                    emptyMessage.textContent = 'Os resultados aparecerão aqui ao fim de cada rodada.';
-                    spectatorPanel.appendChild(emptyMessage);
-                } else {
-                    roundResults.forEach(result => {
-                        const resultItem = document.createElement('div');
-                        resultItem.className = 'border-t border-[#d8c7a6] py-2 first:border-t-0';
-                        const roundLabel = document.createElement('p');
-                        roundLabel.className = 'font-bold';
-                        roundLabel.textContent = `Rodada ${result.round}`;
-                        const summary = document.createElement('p');
-                        summary.className = 'text-sm sm:text-base';
-                        summary.textContent = result.summary;
-                        resultItem.append(roundLabel, summary);
-                        spectatorPanel.appendChild(resultItem);
-                    });
-                }
-                historyMessages.appendChild(spectatorPanel);
+            const latestStatus = bidHistory
+                .filter(item => item.type === 'status')
+                .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+            const notification = gameState?.roundInfo?.roundSummary
+                || latestStatus?.message
+                || (Array.isArray(gameState?.roomEvents) && gameState.roomEvents.length
+                    ? (() => {
+                        const latestRoomEvent = [...gameState.roomEvents].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+                        const messages = {
+                            left: `${latestRoomEvent.playerName} saiu da sala e foi removido da partida.`,
+                            returned: `${latestRoomEvent.playerName} retornou à sala.`,
+                            disconnected: `${latestRoomEvent.playerName} perdeu a conexão e tem 3 minutos para voltar.`,
+                            timed_out: `${latestRoomEvent.playerName} não voltou em 3 minutos.`,
+                            host_changed: `${latestRoomEvent.playerName} agora é o anfitrião.`,
+                            game_ended: `O jogo se encerrou. ${latestRoomEvent.playerName} venceu.`,
+                            closed: latestRoomEvent.playerName
+                        };
+                        return messages[latestRoomEvent.action] || `${latestRoomEvent.playerName}: ${latestRoomEvent.action}.`;
+                    })()
+                    : '');
+            if (notification) {
+                setGameNotification(notification);
+            } else {
+                gameNotificationContainer.classList.add('hidden');
             }
 
             myDiceDisplay.innerHTML = '';
