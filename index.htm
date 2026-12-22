@@ -347,22 +347,22 @@
                     </div>
                 </div>
 
-                <!-- Botão "Jogar" logo abaixo do container "É a sua vez" -->
-                <div id="play-turn-btn-container" class="fixed top-16 left-0 w-full z-30 flex justify-center py-3 px-4 pointer-events-none hidden">
-                    <button id="play-turn-btn" type="button" class="pointer-events-auto bg-[#e5a938] text-[#4a2c2a] font-bold py-3.5 px-14 rounded-xl shadow-xl border-b-4 border-[#c08e2a] transition-transform transform hover:scale-105 font-title text-2xl">
-                        Jogar
-                    </button>
-                </div>
-
-                <!-- Lance atual da partida -->
-                <div id="history-container" class="absolute inset-0 pt-36 pb-[120px] overflow-y-auto w-full px-4">
-                    <div class="w-full max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px] gap-3 pt-4">
+                <div id="history-container" class="absolute inset-0 pt-20 pb-[120px] overflow-y-auto w-full px-4">
+                    <div class="w-full max-w-4xl mx-auto flex flex-col gap-3 pt-4">
+                        <div id="game-player-panel" class="sticky top-16 z-20 w-full h-[220px] md:h-[360px] p-3 rounded-lg bg-[#4a2c2a] border-2 border-[#e5a938] text-[#f3e9d2] shadow-md flex flex-col">
+                            <h3 class="font-bold text-center mb-2 font-title text-[#e5a938]">Jogadores</h3>
+                            <div id="game-player-list" class="flex-1 min-h-0 space-y-2 overflow-y-auto pr-1"></div>
+                        </div>
                         <div class="min-w-0">
                             <div id="history-messages" class="flex flex-col items-center justify-start"></div>
                         </div>
-                        <div id="game-player-panel" class="sticky top-0 z-20 order-first md:order-none w-full h-[220px] md:h-[360px] p-3 rounded-lg bg-[#4a2c2a] border-2 border-[#e5a938] text-[#f3e9d2] shadow-md flex flex-col">
-                            <h3 class="font-bold text-center mb-2 font-title text-[#e5a938]">Jogadores</h3>
-                            <div id="game-player-list" class="flex-1 min-h-0 space-y-2 overflow-y-auto pr-1"></div>
+                        <div id="play-turn-btn-container" class="hidden flex w-full flex-col items-center justify-center gap-2 p-3 rounded-lg bg-[#4a2c2a] border-2 border-[#e5a938] text-center">
+                            <button id="play-turn-btn" type="button" class="bg-[#e5a938] text-[#4a2c2a] font-bold py-3.5 px-14 rounded-xl shadow-xl border-b-4 border-[#c08e2a] transition-transform transform hover:scale-105 font-title text-2xl">
+                                Jogar
+                            </button>
+                            <p id="spectator-watch-message" class="hidden text-base sm:text-lg font-bold text-[#e5a938]" role="status" aria-live="polite">
+                                Você foi eliminado e está apenas assistindo à partida.
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -750,6 +750,7 @@
         const turnInfo = document.getElementById('turn-info');
         const playTurnBtnContainer = document.getElementById('play-turn-btn-container');
         const playTurnBtn = document.getElementById('play-turn-btn');
+        const spectatorWatchMessage = document.getElementById('spectator-watch-message');
         const bottomPanel = document.getElementById('bottom-panel');
         const actionModalOverlay = document.getElementById('action-modal-overlay');
         const closeActionModalBtn = document.getElementById('close-action-modal-btn');
@@ -1388,6 +1389,7 @@
             }
 
             const isMyTurn = !isSpectator && !gameState.gameWinner && !gameState.roomClosed && currentUser.id === currentPlayer;
+            const showSpectatorMessage = isSpectator && !gameState.gameWinner && !gameState.roomClosed;
             if (turnInfo) {
                 if (gameState.gameWinner || gameState.roomClosed) {
                     turnInfo.textContent = 'Jogo encerrado';
@@ -1406,7 +1408,9 @@
                     turnInfo.textContent = '';
                 }
             }
-            playTurnBtnContainer.classList.toggle('hidden', !isMyTurn);
+            playTurnBtnContainer.classList.toggle('hidden', !isMyTurn && !showSpectatorMessage);
+            playTurnBtn.classList.toggle('hidden', !isMyTurn);
+            spectatorWatchMessage.classList.toggle('hidden', !showSpectatorMessage);
             if (!isMyTurn) {
                 actionModalOverlay.classList.add('hidden');
             }
