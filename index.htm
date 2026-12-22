@@ -1407,7 +1407,9 @@
                 disconnectPlayerList.appendChild(item);
             });
 
-            removeDisconnectedBtn.classList.toggle('hidden', !isHost || disconnectedIds.length === 0);
+            const canRemoveDisconnectedPlayers = isHost && disconnectedIds.length > 0;
+            removeDisconnectedBtn.classList.toggle('hidden', !canRemoveDisconnectedPlayers);
+            removeDisconnectedBtn.disabled = !canRemoveDisconnectedPlayers;
         }
         function resumeGameProgression() {
             if (isGamePausedForConnections() || !gameState || !gameStarted ||
@@ -1857,9 +1859,6 @@
             if (turnInfo) {
                 if (gameState.gameWinner || gameState.roomClosed) {
                     turnInfo.textContent = 'Jogo encerrado';
-                    turnInfo.className = 'flex-1 text-center text-sm sm:text-lg font-bold truncate font-title text-[#e5a938]';
-                } else if (isSpectator) {
-                    turnInfo.textContent = 'Você foi eliminado — assistindo à partida';
                     turnInfo.className = 'flex-1 text-center text-sm sm:text-lg font-bold truncate font-title text-[#e5a938]';
                 } else {
                     turnInfo.textContent = '';
