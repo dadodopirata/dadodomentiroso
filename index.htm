@@ -386,8 +386,8 @@
                     </div>
                 </div>
 
-                <div id="round-result-overlay" class="absolute inset-0 bg-[#3d2323] bg-opacity-95 flex flex-col items-center justify-center hidden p-4 z-50 text-[#f3e9d2] opacity-0 transition-opacity duration-700 ease-in">
-                    <div class="bg-[#4a2c2a] p-8 rounded-2xl shadow-2xl w-full max-w-lg text-center border-t-8 border-b-8 border-[#e5a938]">
+                <div id="round-result-overlay" class="fixed inset-0 w-screen h-screen bg-[#3d2323] bg-opacity-95 flex flex-col items-center justify-center hidden p-4 z-[80] text-[#f3e9d2] opacity-0 transition-opacity duration-700 ease-in">
+                    <div class="bg-[#4a2c2a] p-8 rounded-2xl shadow-2xl w-full h-full max-w-none text-center border-t-8 border-b-8 border-[#e5a938] flex flex-col items-center justify-center overflow-y-auto">
                         <h2 id="round-result-title" class="text-4xl font-extrabold text-[#e5a938] mb-2 font-title">Resultado da Rodada</h2>
                         <p id="round-result-message" class="text-lg mb-6 break-words"></p>
                         <div id="all-dice-reveal" class="mb-6 p-4 rounded-lg bg-[#3d2323] max-h-64 overflow-y-auto w-full space-y-3"></div>
