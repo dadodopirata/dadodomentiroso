@@ -1903,7 +1903,6 @@
                     lastRenderedBidCount = 0;
                     document.getElementById('room-closed-overlay').classList.add('hidden');
                 }
-                showRoomClosed();
                 SoundEngine.updateBGMusic();
 
                 renderRoomUI();
@@ -1912,6 +1911,7 @@
                     if (payload.reason === 'winner_declared') playSound('win-sound');
                     renderGameUI();
                 }
+                showRoomClosed();
 
                 const isHost = currentUser && currentRoom && currentUser.id === currentRoom.creator_id;
                 const currentPhase = gameState?.roundInfo?.phase;
@@ -2359,8 +2359,15 @@
 
         function showRoomClosed() {
             const roomClosedOverlay = document.getElementById('room-closed-overlay');
+            const gameOverOverlay = document.getElementById('game-over-overlay');
+            if (gameState?.gameWinner) {
+                roomClosedOverlay.classList.add('hidden');
+                showGameEndedWindow();
+                return;
+            }
             if (!gameState?.roomClosed) {
                 roomClosedOverlay.classList.add('hidden');
+                gameOverOverlay.classList.add('hidden');
                 return;
             }
             if (gameState.roomClosed.reason === 'insufficient_players') {
@@ -2368,6 +2375,7 @@
                 showGameEndedWindow();
                 return;
             }
+            gameOverOverlay.classList.add('hidden');
             clearActiveRoomSession();
             document.getElementById('room-closed-message').textContent = gameState.roomClosed.message;
             roomClosedOverlay.classList.remove('hidden');
@@ -2630,7 +2638,7 @@
                         scheduleRoomMemberExpiry(id, disconnected.playerName, disconnected.expiresAt);
                     });
                 }
-                if (gameState?.roomClosed) showRoomClosed();
+                if (gameState?.roomClosed || gameState?.gameWinner) showRoomClosed();
                 else {
                     showView('room-view');
                     renderRoomUI();
@@ -2718,11 +2726,11 @@
                                     hostConnectionLost = false;
                                     roomMigrationInProgress = false;
                                     handlePresenceSync(presences);
-                                    showRoomClosed();
                                     if (gameState) {
                                         renderGameUI();
                                         resumeGameProgression();
                                     }
+                                    showRoomClosed();
                                 } else if (msg.event === 'join_rejected') {
                                     handleRejectedJoin(msg.payload?.message || 'Esta partida já começou e não aceita novos jogadores.');
                                 } else if (msg.event === 'leave_ack') {
