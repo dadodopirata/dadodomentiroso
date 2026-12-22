@@ -187,7 +187,8 @@
 
         <!-- View inicial -->
         <div id="initial-view" class="hidden text-[#4a2c2a] max-w-md mx-auto flex flex-col gap-4">
-            <button id="proceed-btn" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-green-900">Entrar</button>
+            <button id="play-multiplayer-btn" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-green-900">Jogar Multiplayer</button>
+            <button id="play-bots-btn" class="w-full bg-[#003366] hover:bg-[#004080] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33]">Contra o Computador</button>
             <button id="initial-how-to-play-btn" class="w-full bg-[#4a2c2a] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#2c1a1a]">Como Jogar</button>
         </div>
 
@@ -198,6 +199,7 @@
                 <input type="text" id="player-name-input" required maxlength="15" class="w-full px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#e5a938]" placeholder="Como os outros verão você">
                 <button type="submit" class="w-full bg-[#003366] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33] mt-4">Continuar</button>
             </form>
+            <button id="back-to-main-menu-from-auth-btn" type="button" class="w-full bg-[#4a2c2a] text-white font-bold py-2 px-4 rounded-lg mt-4">Voltar</button>
         </div>
 
         <!-- Lobby -->
@@ -216,42 +218,46 @@
                 </div>
             </form>
 
-            <!-- Modo contra o computador -->
-            <div class="mt-6 p-4 rounded-lg bg-[#e6dac0] border-2 border-[#4a2c2a]">
-                <label for="bot-count-select" class="block text-sm font-bold mb-2">Jogar contra o Computador</label>
-                <div class="flex gap-2">
-                    <select id="bot-count-select" class="px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-lg font-bold focus:outline-none focus:ring-2 focus:ring-[#e5a938]">
-                        <option value="1">1 Bot</option>
-                        <option value="2">2 Bots</option>
-                        <option value="3" selected>3 Bots</option>
-                        <option value="4">4 Bots</option>
-                        <option value="5">5 Bots</option>
-                        <option value="6">6 Bots</option>
-                        <option value="7">7 Bots</option>
-                        <option value="8">8 Bots</option>
-                        <option value="9">9 Bots</option>
-                        <option value="10">10 Bots</option>
-                        <option value="11">11 Bots</option>
-                        <option value="12">12 Bots</option>
-                        <option value="13">13 Bots</option>
-                        <option value="14">14 Bots</option>
-                        <option value="15">15 Bots</option>
-                        <option value="16">16 Bots</option>
-                        <option value="17">17 Bots</option>
-                        <option value="18">18 Bots</option>
-                        <option value="19">19 Bots</option>
-                        <option value="20">20 Bots</option>
-                    </select>
-                    <button id="start-bot-game-btn" type="button" class="flex-1 bg-green-700 hover:bg-green-800 text-white font-bold py-2 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-green-900">
-                        Iniciar Jogo Solo
-                    </button>
-                </div>
-            </div>
-
             <p id="lobby-message" class="text-center text-red-700 text-sm mt-4"></p>
 
             <button id="how-to-play-btn" class="w-full bg-[#4a2c2a] text-white font-bold py-2 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mt-6 border-b-4 border-[#2c1a1a]">Como Jogar</button>
+            <button id="back-to-main-menu-from-lobby-btn" type="button" class="w-full bg-[#003366] text-white font-bold py-2 px-4 rounded-lg mt-3">Voltar ao menu</button>
             <button id="logout-btn" class="w-full mt-8 text-red-800 hover:text-red-600 text-sm transition duration-300 font-bold">Sair</button>
+        </div>
+
+        <!-- Contra o computador -->
+        <div id="bot-lobby-view" class="hidden text-[#4a2c2a] max-w-md mx-auto">
+            <h2 class="text-2xl font-bold text-center mb-2 font-title">Contra o Computador</h2>
+            <p class="text-center mb-6">Escolha quantos bots enfrentar.</p>
+            <label for="bot-count-select" class="block text-sm font-bold mb-2">Número de bots</label>
+            <select id="bot-count-select" class="w-full px-3 py-2 bg-[#f3e9d2] border-2 border-[#4a2c2a] rounded-lg font-bold focus:outline-none focus:ring-2 focus:ring-[#e5a938]">
+                <option value="1">1 Bot</option>
+                <option value="2">2 Bots</option>
+                <option value="3" selected>3 Bots</option>
+                <option value="4">4 Bots</option>
+                <option value="5">5 Bots</option>
+                <option value="6">6 Bots</option>
+                <option value="7">7 Bots</option>
+                <option value="8">8 Bots</option>
+                <option value="9">9 Bots</option>
+                <option value="10">10 Bots</option>
+                <option value="11">11 Bots</option>
+                <option value="12">12 Bots</option>
+                <option value="13">13 Bots</option>
+                <option value="14">14 Bots</option>
+                <option value="15">15 Bots</option>
+                <option value="16">16 Bots</option>
+                <option value="17">17 Bots</option>
+                <option value="18">18 Bots</option>
+                <option value="19">19 Bots</option>
+                <option value="20">20 Bots</option>
+            </select>
+            <button id="start-bot-game-btn" type="button" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-green-900 mt-4">
+                Iniciar Jogo
+            </button>
+            <button id="bot-how-to-play-btn" type="button" class="w-full bg-[#4a2c2a] text-white font-bold py-2 px-4 rounded-lg mt-3">Como Jogar</button>
+            <button id="back-to-main-menu-from-bot-btn" type="button" class="w-full bg-[#003366] text-white font-bold py-2 px-4 rounded-lg mt-3">Voltar ao menu</button>
+            <button id="bot-logout-btn" type="button" class="w-full mt-6 text-red-800 hover:text-red-600 text-sm font-bold">Sair</button>
         </div>
 
         <!-- Como jogar -->
@@ -708,6 +714,7 @@
         const logoContainer = document.getElementById('logo-container');
         const logoutBtn = document.getElementById('logout-btn');
         const howToPlayBtn = document.getElementById('how-to-play-btn');
+        const botHowToPlayBtn = document.getElementById('bot-how-to-play-btn');
         const backToLobbyFromHowToPlayBtn = document.getElementById('back-to-lobby-from-how-to-play-btn');
         const leaveRoomBtn = document.getElementById('leave-room-btn');
         const roomCodeDisplay = document.getElementById('room-code-display');
@@ -763,6 +770,7 @@
         let currentUser = null;
         const RECONNECT_GRACE_MS = 180000;
         let lastMainView = 'initial-view';
+        let selectedModeView = 'lobby-view';
         let currentRoomChannel = null;
         let peer = null;
         let hostConnection = null;
@@ -805,13 +813,17 @@
             playSound('transition-sound');
             SoundEngine.updateBGMusic();
             if (viewId !== 'how-to-play-view') lastMainView = viewId;
-            ['initial-view', 'auth-view', 'lobby-view', 'room-view', 'how-to-play-view'].forEach(id => {
+            ['initial-view', 'auth-view', 'lobby-view', 'bot-lobby-view', 'room-view', 'how-to-play-view'].forEach(id => {
                 document.getElementById(id).classList.add('hidden');
             });
             document.getElementById(viewId).classList.remove('hidden');
-            const isAuthOrLobby = ['initial-view', 'auth-view', 'lobby-view'].includes(viewId);
+            const isAuthOrLobby = ['initial-view', 'auth-view', 'lobby-view', 'bot-lobby-view'].includes(viewId);
             topRightControls.classList.toggle('hidden', !isAuthOrLobby);
             profileBtn.classList.add('hidden');
+        }
+        function openGameMode(viewId) {
+            selectedModeView = viewId;
+            showView(currentUser ? viewId : 'auth-view');
         }
         function generateRoomCode() { return Math.floor(Math.random() * 900000 + 100000).toString(); }
 
@@ -2627,6 +2639,7 @@
             if (!currentRoom) return;
             isRoomExitInProgress = true;
             const roomCode = currentRoom.room_code;
+            const returnView = isBotGame ? 'bot-lobby-view' : 'lobby-view';
             const isHost = currentUser?.id === currentRoom.creator_id;
             if (isHost && !isBotGame && currentRoomChannel && !gameState?.roomClosed) {
                 await handoffHost(permanent);
@@ -2651,7 +2664,7 @@
             roomRemovedPlayerIds = [];
             lastRenderedBidCount = 0;
             setRoomViewMode(false);
-            showView('lobby-view');
+            showView(returnView);
         }
 
         leaveRoomBtn.addEventListener('click', leaveRoom);
@@ -2827,15 +2840,29 @@
             if (activeRoomSession) {
                 void resumeActiveRoom(activeRoomSession);
             } else {
-                showView('lobby-view');
+                showView(selectedModeView);
             }
         });
 
-        logoutBtn.addEventListener('click', () => { currentUser = null; showView('auth-view'); });
-        document.getElementById('proceed-btn').addEventListener('click', () => showView('auth-view'));
+        logoutBtn.addEventListener('click', () => {
+            selectedModeView = 'lobby-view';
+            currentUser = null;
+            showView('auth-view');
+        });
+        document.getElementById('bot-logout-btn').addEventListener('click', () => {
+            selectedModeView = 'bot-lobby-view';
+            currentUser = null;
+            showView('auth-view');
+        });
+        document.getElementById('play-multiplayer-btn').addEventListener('click', () => openGameMode('lobby-view'));
+        document.getElementById('play-bots-btn').addEventListener('click', () => openGameMode('bot-lobby-view'));
         document.getElementById('initial-how-to-play-btn').addEventListener('click', () => showView('how-to-play-view'));
         howToPlayBtn.addEventListener('click', () => showView('how-to-play-view'));
+        botHowToPlayBtn.addEventListener('click', () => showView('how-to-play-view'));
         backToLobbyFromHowToPlayBtn.addEventListener('click', () => showView(lastMainView || 'lobby-view'));
+        document.getElementById('back-to-main-menu-from-auth-btn').addEventListener('click', () => showView('initial-view'));
+        document.getElementById('back-to-main-menu-from-lobby-btn').addEventListener('click', () => showView('initial-view'));
+        document.getElementById('back-to-main-menu-from-bot-btn').addEventListener('click', () => showView('initial-view'));
 
         const savedName = localStorage.getItem('player-name');
         if (savedName) playerNameInput.value = savedName;
@@ -2844,7 +2871,7 @@
             welcomeMessage.textContent = `Bem-vindo, ${savedName}`;
             const activeRoomSession = loadActiveRoomSession();
             if (activeRoomSession) void resumeActiveRoom(activeRoomSession);
-            else showView('auth-view');
+            else showView('initial-view');
         } else {
             showView('initial-view');
         }
