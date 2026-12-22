@@ -585,6 +585,17 @@
         </div>
     </div>
 
+    <div id="leave-room-confirmation-modal" class="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="leave-room-confirmation-title">
+        <div class="w-full max-w-sm rounded-xl border-4 border-[#4a2c2a] bg-[#f3e9d2] p-6 text-center text-[#4a2c2a] shadow-2xl">
+            <h2 id="leave-room-confirmation-title" class="mb-3 text-2xl font-bold font-title">Sair da sala?</h2>
+            <p class="mb-6">Tem certeza de que deseja sair da sala?</p>
+            <div class="flex flex-col-reverse gap-3 sm:flex-row">
+                <button id="cancel-leave-room-btn" type="button" class="flex-1 rounded-lg bg-[#003366] px-4 py-3 font-bold text-white shadow-md border-b-4 border-[#001a33]">Ficar na sala</button>
+                <button id="confirm-leave-room-btn" type="button" class="flex-1 rounded-lg bg-[#990000] px-4 py-3 font-bold text-white shadow-md border-b-4 border-[#660000]">Sair da sala</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal de configurações -->
     <div id="settings-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50 p-4">
         <div class="bg-[#f3e9d2] text-[#4a2c2a] rounded-lg shadow-xl p-6 w-full max-w-sm relative overflow-y-auto max-h-full border-4 border-[#4a2c2a]">
@@ -865,6 +876,9 @@
         const shareSiteQr = document.getElementById('share-site-qr');
         const shareSiteUrl = document.getElementById('share-site-url');
         const shareSiteError = document.getElementById('share-site-error');
+        const leaveRoomConfirmationModal = document.getElementById('leave-room-confirmation-modal');
+        const cancelLeaveRoomBtn = document.getElementById('cancel-leave-room-btn');
+        const confirmLeaveRoomBtn = document.getElementById('confirm-leave-room-btn');
         const roomCodeInput = document.getElementById('room-code-input');
         const participantsList = document.getElementById('participants-list');
         const pageBody = document.getElementById('page-body');
@@ -948,6 +962,7 @@
         let roomSnapshotVersion = 0;
         let hostConnectionLost = false;
         let roundResolutionKey = null;
+        let resolveLeaveRoomConfirmation = null;
 
         function timeout(ms, message = 'A operação demorou muito e foi cancelada.') {
             return new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms));
@@ -957,6 +972,32 @@
             lobbyMessage.textContent = message;
             lobbyMessage.className = `text-center text-sm mt-4 ${isError ? 'text-red-700' : 'text-green-700'}`;
         }
+        function requestLeaveRoomConfirmation() {
+            if (resolveLeaveRoomConfirmation) return Promise.resolve(false);
+            const confirmation = new Promise(resolve => {
+                resolveLeaveRoomConfirmation = resolve;
+            });
+            leaveRoomConfirmationModal.classList.remove('hidden');
+            cancelLeaveRoomBtn.focus();
+            return confirmation;
+        }
+        function finishLeaveRoomConfirmation(confirmed) {
+            if (!resolveLeaveRoomConfirmation) return;
+            const resolve = resolveLeaveRoomConfirmation;
+            resolveLeaveRoomConfirmation = null;
+            leaveRoomConfirmationModal.classList.add('hidden');
+            resolve(confirmed);
+        }
+        cancelLeaveRoomBtn.addEventListener('click', () => finishLeaveRoomConfirmation(false));
+        confirmLeaveRoomBtn.addEventListener('click', () => finishLeaveRoomConfirmation(true));
+        leaveRoomConfirmationModal.addEventListener('click', event => {
+            if (event.target === leaveRoomConfirmationModal) finishLeaveRoomConfirmation(false);
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !leaveRoomConfirmationModal.classList.contains('hidden')) {
+                finishLeaveRoomConfirmation(false);
+            }
+        });
         function showView(viewId) {
             playSound('transition-sound');
             SoundEngine.updateBGMusic();
@@ -3167,7 +3208,9 @@
         }
 
         async function leaveRoom(permanent = true) {
-            if (!currentRoom || !window.confirm('Tem certeza de que deseja sair da sala?')) return;
+            if (!currentRoom) return;
+            const confirmed = await requestLeaveRoomConfirmation();
+            if (!confirmed) return;
             playSound('leave-room-sound');
             isRoomExitInProgress = true;
             const roomCode = currentRoom.room_code;
