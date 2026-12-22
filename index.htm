@@ -1670,7 +1670,7 @@
                 if (!player) return;
                 const isCurrent = playerId === currentPlayer;
                 const item = document.createElement('div');
-                item.className = `flex items-center justify-between gap-2 px-2 py-1.5 rounded border ${isCurrent ? 'bg-[#e5a938] text-[#4a2c2a] border-[#f3e9d2]' : 'bg-[#3d2323] border-[#8d6866]'}`;
+                item.className = `flex items-center justify-between gap-2 px-2 py-1.5 rounded border ${isCurrent ? 'bg-[#e5a938] text-[#4a2c2a] border-[#f3e9d2]' : 'bg-gray-600 border-[#8d6866]'}`;
                 const name = document.createElement('span');
                 name.className = 'min-w-0 flex-1 truncate text-base font-bold';
                 name.textContent = `${participantName(playerId)}${isPlayerDisconnected(playerId) ? ' (Desconectado)' : ''}`;
