@@ -2357,15 +2357,19 @@
         }
 
         function showRoomClosed() {
-            if (!gameState?.roomClosed) return;
+            const roomClosedOverlay = document.getElementById('room-closed-overlay');
+            if (!gameState?.roomClosed) {
+                roomClosedOverlay.classList.add('hidden');
+                return;
+            }
             if (gameState.roomClosed.reason === 'insufficient_players') {
-                document.getElementById('room-closed-overlay').classList.add('hidden');
+                roomClosedOverlay.classList.add('hidden');
                 showGameEndedWindow();
                 return;
             }
             clearActiveRoomSession();
             document.getElementById('room-closed-message').textContent = gameState.roomClosed.message;
-            document.getElementById('room-closed-overlay').classList.remove('hidden');
+            roomClosedOverlay.classList.remove('hidden');
         }
 
         function showGameEndedWindow() {
@@ -2389,6 +2393,7 @@
                 currentRoom = null;
                 gameStarted = false;
                 gameState = null;
+                showRoomClosed();
                 presences = {};
                 roomRoster = {};
                 roomDisconnectedPlayers = {};
@@ -2581,7 +2586,8 @@
         }
 
         function handleRoomClosedBroadcast({ payload }) {
-            if (payload?.roomCode !== currentRoom?.room_code) return;
+            if (payload?.roomCode !== currentRoom?.room_code || gameStarted || gameState ||
+                Object.keys(presences).length > 1) return;
             clearActiveRoomSession();
             document.getElementById('room-closed-message').textContent = payload.message;
             document.getElementById('room-closed-overlay').classList.remove('hidden');
@@ -2711,9 +2717,9 @@
                                     hostConnectionLost = false;
                                     roomMigrationInProgress = false;
                                     handlePresenceSync(presences);
+                                    showRoomClosed();
                                     if (gameState) {
                                         renderGameUI();
-                                        showRoomClosed();
                                         resumeGameProgression();
                                     }
                                 } else if (msg.event === 'join_rejected') {
@@ -2913,6 +2919,7 @@
             botIds = [];
             gameStarted = false;
             gameState = null;
+            showRoomClosed();
             presences = {};
             roomEventHistory = [];
             roomRoster = { [currentUser.id]: currentUser.user_metadata.name };
@@ -2988,6 +2995,10 @@
             try {
                 resetHostLossState();
                 isBotGame = false; botIds = [];
+                gameStarted = false;
+                gameState = null;
+                presences = {};
+                showRoomClosed();
                 roomEventHistory = [];
                 roomRoster = {};
                 roomDisconnectedPlayers = {};
@@ -3175,6 +3186,7 @@
             roomRoster = {};
             roomDisconnectedPlayers = {};
             roomRemovedPlayerIds = [];
+            showRoomClosed();
             lastRenderedBidCount = 0;
             resetHostLossState();
             setRoomViewMode(false);
