@@ -326,7 +326,6 @@
             <p id="lobby-message" class="text-center text-red-700 text-sm mt-4"></p>
 
             <button id="how-to-play-btn" class="w-full bg-[#4a2c2a] text-white font-bold py-2 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mt-6 border-b-4 border-[#2c1a1a]">Como Jogar</button>
-            <button id="back-to-main-menu-from-lobby-btn" type="button" class="w-full bg-[#003366] text-white font-bold py-2 px-4 rounded-lg mt-3">Voltar ao menu</button>
             <button id="logout-btn" class="w-full mt-8 text-red-800 hover:text-red-600 text-sm transition duration-300 font-bold">Sair</button>
         </div>
 
@@ -429,7 +428,7 @@
                 <div id="room-lobby-history" class="mt-4 space-y-2"></div>
 
                 <div id="game-controls" class="mt-6"></div>
-                <button id="leave-room-btn" class="w-full bg-[#f3e9d2] text-[#4a2c2a] font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mt-6 border-b-4 border-[#c7b393]">Sair da sala</button>
+                <button id="leave-room-btn" class="w-full bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mt-6 border-b-4 border-[#660000]">Sair da sala</button>
             </div>
 
             <div id="game-view" class="hidden h-full w-full relative bg-[#3d2323]">
@@ -506,7 +505,7 @@
                                     <div id="room-closed-overlay" class="hidden absolute inset-0 z-[70] flex flex-col items-center justify-center bg-[#f3e9d2] p-6 text-center text-[#4a2c2a]">
                                         <h2 class="font-title text-3xl font-bold mb-3">Sala encerrada</h2>
                                         <p id="room-closed-message" class="mb-6 text-lg"></p>
-                                        <button id="room-closed-leave-btn" type="button" class="bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-8 rounded-lg shadow-md border-b-4 border-green-900">Sair da sala</button>
+                                        <button id="room-closed-leave-btn" type="button" class="bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-8 rounded-lg shadow-md border-b-4 border-[#660000]">Sair da sala</button>
                                     </div>
                                 </div>
                                 <button id="increase-face-btn" type="button" class="px-3 py-1 bg-[#c7b393] rounded-md font-bold text-lg border-b-2 border-[#a1886c]">+</button>
@@ -536,7 +535,7 @@
                         <button id="close-round-result-btn" type="button" class="shrink-0 bg-[#e5a938] text-[#4a2c2a] font-bold py-2 sm:py-3 px-6 sm:px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#c08e2a]">Fechar</button>
                         <div id="end-game-buttons" class="hidden shrink-0 mt-3 space-y-2">
                             <button id="final-back-to-lobby-btn" type="button" class="bg-[#003366] text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#001a33]">Sair</button>
-                            <button id="final-leave-room-btn" type="button" class="bg-[#003366] text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#001a33]">Sair</button>
+                            <button id="final-leave-room-btn" type="button" class="bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-110 shadow-lg text-lg border-b-4 border-[#660000]">Sair</button>
                         </div>
                     </div>
                 </div>
@@ -554,7 +553,7 @@
                 <div id="game-over-overlay" class="absolute inset-0 bg-[#f3e9d2] bg-opacity-95 flex flex-col items-center justify-center hidden p-4 z-50 text-[#4a2c2a]">
                     <h2 id="winner-message" class="text-4xl font-bold mb-4 text-center font-title"></h2>
                     <p id="game-ended-message" class="mb-6 text-lg text-center">O jogo terminou.</p>
-                    <button id="back-to-lobby-btn" type="button" class="bg-[#003366] text-white font-bold py-3 px-6 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#001a33]">Sair da sala</button>
+                    <button id="back-to-lobby-btn" type="button" class="bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-6 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#660000]">Sair da sala</button>
                 </div>
             </div>
         </div>
@@ -603,7 +602,7 @@
                 <div id="modal-host-controls" class="space-y-2 mb-4 hidden">
                     <button id="end-game-btn" type="button" class="w-full bg-[#990000] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md border-b-4 border-[#660000]">Finalizar Jogo</button>
                 </div>
-                <button id="modal-logout-btn" type="button" class="w-full bg-[#4a2c2a] text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mb-4 border-b-4 border-[#2c1a1a]">Sair da sala</button>
+                <button id="modal-logout-btn" type="button" class="w-full bg-[#990000] hover:bg-red-800 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 shadow-md mb-4 border-b-4 border-[#660000]">Sair da sala</button>
             </div>
         </div>
     </div>
@@ -1668,6 +1667,12 @@
                 const closeResultBtn = document.getElementById('close-round-result-btn');
                 closeResultBtn.classList.remove('hidden');
                 closeResultBtn.textContent = isGameOver ? 'Sair da sala' : 'Fechar';
+                closeResultBtn.classList.toggle('bg-[#e5a938]', !isGameOver);
+                closeResultBtn.classList.toggle('text-[#4a2c2a]', !isGameOver);
+                closeResultBtn.classList.toggle('border-[#c08e2a]', !isGameOver);
+                closeResultBtn.classList.toggle('bg-[#990000]', isGameOver);
+                closeResultBtn.classList.toggle('text-white', isGameOver);
+                closeResultBtn.classList.toggle('border-[#660000]', isGameOver);
                 document.getElementById('end-game-buttons').classList.add('hidden');
                 document.getElementById('final-back-to-lobby-btn').classList.toggle('hidden', !isGameOver || !isHost);
                 document.getElementById('final-leave-room-btn').classList.toggle('hidden', !isGameOver || isHost);
@@ -3363,7 +3368,6 @@
         howToPlayBtn.addEventListener('click', () => showView('how-to-play-view'));
         botHowToPlayBtn.addEventListener('click', () => showView('how-to-play-view'));
         backToLobbyFromHowToPlayBtn.addEventListener('click', () => showView(lastMainView || 'lobby-view'));
-        document.getElementById('back-to-main-menu-from-lobby-btn').addEventListener('click', () => showView('initial-view'));
         document.getElementById('back-to-main-menu-from-bot-btn').addEventListener('click', () => showView('initial-view'));
 
         const savedName = localStorage.getItem('player-name');
