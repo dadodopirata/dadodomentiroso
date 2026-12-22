@@ -2914,7 +2914,11 @@
         });
 
         function pickNextHost() {
-            const candidates = Object.keys(presences).filter(id =>
+            const connectedPlayerIds = new Set(Object.keys(presences));
+            hostConnections.forEach((connection, id) => {
+                if (connection.open) connectedPlayerIds.add(id);
+            });
+            const candidates = [...connectedPlayerIds].filter(id =>
                 id !== currentUser.id && (!gameState || gameState.players[id]?.diceCount > 0)
             );
             return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : null;
@@ -2967,7 +2971,12 @@
             }
 
             if (nextState) {
-                nextState = addRoomEventToState(nextState, 'host_changed', nextHostId, presences[nextHostId]?.[0]?.name || 'Jogador');
+                nextState = addRoomEventToState(
+                    nextState,
+                    'host_changed',
+                    nextHostId,
+                    presences[nextHostId]?.[0]?.name || roomRoster[nextHostId] || 'Jogador'
+                );
                 nextState = closeRoomForInsufficientPlayers(nextState);
             } else {
                 const action = permanent ? 'left' : 'disconnected';
@@ -2996,7 +3005,7 @@
                     id: crypto.randomUUID(),
                     action: 'host_changed',
                     playerId: nextHostId,
-                    playerName: presences[nextHostId]?.[0]?.name || 'Jogador',
+                    playerName: presences[nextHostId]?.[0]?.name || roomRoster[nextHostId] || 'Jogador',
                     createdAt: Date.now()
                 }];
             }
