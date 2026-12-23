@@ -1465,7 +1465,8 @@
             return Boolean(
                 currentUser?.id &&
                 currentRoom &&
-                currentUser.id === currentRoom.creator_id
+                currentUser.id === currentRoom.creator_id &&
+                peer?.id === `liar-dice-${currentRoom.room_code}`
             );
         }
         function clearGameProgressionTimeouts() {
@@ -1481,6 +1482,7 @@
             const isHost = isCurrentRoomHost();
             const canRemoveDisconnectedPlayers = isPaused && isHost && disconnectedIds.length > 0;
             removeDisconnectedBtn.classList.toggle('hidden', !canRemoveDisconnectedPlayers);
+            removeDisconnectedBtn.toggleAttribute('hidden', !canRemoveDisconnectedPlayers);
             removeDisconnectedBtn.disabled = !canRemoveDisconnectedPlayers;
             if (!isPaused) return;
 
