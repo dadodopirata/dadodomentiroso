@@ -587,7 +587,7 @@
                         <h2 class="mb-3 text-3xl font-bold font-title text-[#e5a938]">Partida pausada</h2>
                         <p id="disconnect-pause-message" class="mb-4"></p>
                         <ul id="disconnect-player-list" class="mb-4 space-y-2 text-left"></ul>
-                        <button id="remove-disconnected-btn" type="button" class="hidden w-full rounded-lg bg-[#990000] px-4 py-3 font-bold text-white shadow-md border-b-4 border-[#660000]">Remover selecionados da partida</button>
+                        <button id="remove-disconnected-btn" type="button" hidden style="display: none;" class="hidden w-full rounded-lg bg-[#990000] px-4 py-3 font-bold text-white shadow-md border-b-4 border-[#660000]">Remover selecionados da partida</button>
                     </div>
                 </div>
             </div>
@@ -1465,8 +1465,7 @@
             return Boolean(
                 currentUser?.id &&
                 currentRoom &&
-                currentUser.id === currentRoom.creator_id &&
-                peer?.id === `liar-dice-${currentRoom.room_code}`
+                currentUser.id === currentRoom.creator_id
             );
         }
         function clearGameProgressionTimeouts() {
@@ -1484,6 +1483,7 @@
             removeDisconnectedBtn.classList.toggle('hidden', !canRemoveDisconnectedPlayers);
             removeDisconnectedBtn.toggleAttribute('hidden', !canRemoveDisconnectedPlayers);
             removeDisconnectedBtn.disabled = !canRemoveDisconnectedPlayers;
+            removeDisconnectedBtn.style.display = canRemoveDisconnectedPlayers ? '' : 'none';
             if (!isPaused) return;
 
             clearGameProgressionTimeouts();
