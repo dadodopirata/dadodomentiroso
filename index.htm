@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -21,6 +21,16 @@
         }
         html {
             font-size: 17px;
+            touch-action: pan-x pan-y;
+        }
+        body, body * {
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        input, textarea {
+            -webkit-user-select: text;
+            user-select: text;
         }
         #page-body {
             height: 100vh;
@@ -667,11 +677,21 @@
             const isReloadShortcut =
                 e.key === 'F5' ||
                 ((e.ctrlKey || e.metaKey) && key === 'r');
-            if (isReloadShortcut) {
+            const isZoomShortcut =
+                (e.ctrlKey || e.metaKey) && ['+', '=', '-', '0'].includes(key);
+            if (isReloadShortcut || isZoomShortcut) {
                 e.preventDefault();
                 e.stopPropagation();
             }
         }, { capture: true });
+
+        window.addEventListener('wheel', (e) => {
+            if (e.ctrlKey || e.metaKey) e.preventDefault();
+        }, { capture: true, passive: false });
+
+        ['gesturestart', 'gesturechange', 'gestureend'].forEach(eventName => {
+            window.addEventListener(eventName, e => e.preventDefault(), { passive: false });
+        });
 
         // Aviso nativo ao tentar fechar/recarregar a aba durante partida ativa
         window.addEventListener('beforeunload', (e) => {
