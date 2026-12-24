@@ -594,6 +594,7 @@
                         <p id="disconnect-pause-message" class="mb-4"></p>
                         <ul id="disconnect-player-list" class="mb-4 space-y-2 text-left"></ul>
                         <button id="remove-disconnected-btn" type="button" hidden style="display: none;" class="hidden w-full rounded-lg bg-[#990000] px-4 py-3 font-bold text-white shadow-md border-b-4 border-[#660000]">Remover selecionados da partida</button>
+                        <button id="leave-paused-game-btn" type="button" class="mt-3 w-full rounded-lg bg-[#990000] px-4 py-3 font-bold text-white shadow-md border-b-4 border-[#660000]">Sair da sala</button>
                     </div>
                 </div>
             </div>
@@ -999,6 +1000,7 @@
         let isRoomExitInProgress = false;
         let pendingLeaveResolve = null;
         let reconnectAttemptRunning = false;
+        let reconnectSignalVersion = 0;
         let roomSnapshotVersion = 0;
         let hostConnectionLost = false;
         let roundResolutionKey = null;
@@ -1315,7 +1317,13 @@
             const avatar = normalizeProfileAvatar(localStorage.getItem('player-avatar'));
             return { id, email: name, user_metadata: { name, ...(avatar ? { avatar } : {}) } };
         }
-        function participantName(id) { return presences[id]?.[0]?.name || 'Jogador'; }
+        function participantName(id) {
+            return presences[id]?.[0]?.name ||
+                gameState?.disconnectedPlayers?.[id]?.playerName ||
+                roomDisconnectedPlayers[id]?.playerName ||
+                roomRoster[id] ||
+                'Jogador';
+        }
         function currentPlayerPresence() {
             const presence = { name: currentUser.user_metadata.name };
             const avatar = normalizeProfileAvatar(currentUser.user_metadata.avatar);
@@ -1602,7 +1610,8 @@
                         gameStarted: newGameStarted,
                         reason,
                         roomRemovedPlayerIds,
-                        roomDisconnectedPlayers
+                        roomDisconnectedPlayers,
+                        roomRoster
                     }
                 });
                 return;
@@ -1617,7 +1626,8 @@
                             gameStarted: newGameStarted,
                             reason,
                             roomRemovedPlayerIds,
-                            roomDisconnectedPlayers
+                            roomDisconnectedPlayers,
+                            roomRoster
                         }
                     }),
                     timeout(5000, 'A transmissão do estado do jogo demorou muito.')
@@ -2011,6 +2021,7 @@
                 gameState = payload.gameState;
                 if (Array.isArray(payload.roomRemovedPlayerIds)) roomRemovedPlayerIds = payload.roomRemovedPlayerIds;
                 if (payload.roomDisconnectedPlayers) roomDisconnectedPlayers = payload.roomDisconnectedPlayers;
+                if (payload.roomRoster) roomRoster = payload.roomRoster;
                 saveActiveRoomSession();
                 if (!gameState) {
                     lastRenderedBidCount = 0;
@@ -2342,14 +2353,21 @@
 
             let nextState = gameState;
             const nextRoomDisconnectedPlayers = { ...roomDisconnectedPlayers };
+            const nextRoomRoster = { ...roomRoster };
+            const nextRemovedPlayerIds = new Set(roomRemovedPlayerIds);
             selectedIds.forEach(id => {
                 const playerName = participantName(id);
                 clearTimeout(disconnectTimers.get(id));
                 disconnectTimers.delete(id);
                 nextState = removePlayerFromState(nextState, id, playerName, 'left');
-                nextRoomDisconnectedPlayers[id] = { playerName, disconnectedAt: Date.now() };
+                delete nextRoomDisconnectedPlayers[id];
+                delete nextRoomRoster[id];
+                delete presences[id];
+                nextRemovedPlayerIds.add(id);
             });
             roomDisconnectedPlayers = nextRoomDisconnectedPlayers;
+            roomRoster = nextRoomRoster;
+            roomRemovedPlayerIds = [...nextRemovedPlayerIds];
             nextState = closeRoomForInsufficientPlayers(nextState);
             gameState = nextState;
             gameStarted = !nextState.roomClosed && !nextState.gameWinner;
@@ -2358,6 +2376,8 @@
                 gameStarted,
                 nextState.roomClosed ? 'room_closed' : 'player_left'
             );
+            currentRoomChannel?.send({ event: 'presence_update', payload: presences });
+            handlePresenceSync(presences);
             if (nextState.roomClosed) showRoomClosed();
             else renderGameUI();
         }
@@ -2555,12 +2575,17 @@
             });
         }
 
-        function waitForRoomSnapshotAfter(version, waitMs = 8000) {
+        function waitForRoomSnapshotAfter(version, waitMs = 8000, signalVersion = null) {
             const expiresAt = Date.now() + waitMs;
             return new Promise(resolve => {
                 const check = () => {
-                    if (roomSnapshotVersion > version || Date.now() >= expiresAt) {
+                    if (roomSnapshotVersion > version) {
                         resolve(roomSnapshotVersion > version);
+                        return;
+                    }
+                    if ((signalVersion !== null && reconnectSignalVersion !== signalVersion) ||
+                        Date.now() >= expiresAt) {
+                        resolve(false);
                         return;
                     }
                     setTimeout(check, 100);
@@ -2670,13 +2695,14 @@
             void (async () => {
                 try {
                     while (currentRoom?.room_code === roomCode) {
+                        const signalVersion = reconnectSignalVersion;
                         const snapshotVersion = roomSnapshotVersion;
                         isRoomExitInProgress = true;
                         await leaveRoomRealtime();
                         isRoomExitInProgress = false;
                         try {
                             await connectToRoomChannel(roomCode, 1);
-                            if (await waitForRoomSnapshotAfter(snapshotVersion)) {
+                            if (await waitForRoomSnapshotAfter(snapshotVersion, 8000, signalVersion)) {
                                 hostConnectionLost = false;
                                 showView('room-view');
                                 renderRoomUI();
@@ -2688,6 +2714,7 @@
                         }
                         if (currentRoom?.room_code !== roomCode) return;
                         markHostConnectionLost();
+                        if (reconnectSignalVersion !== signalVersion) continue;
                         await new Promise(resolve => setTimeout(resolve, 2000));
                     }
                 } finally {
@@ -2993,6 +3020,7 @@
                                                 gameStarted,
                                                 roomRemovedPlayerIds,
                                                 roomDisconnectedPlayers,
+                                                roomRoster,
                                                 reason: 'paused'
                                             }
                                         });
@@ -3355,6 +3383,25 @@
                 console.error('Não foi possível remover os jogadores desconectados.', error);
                 showToast('Não foi possível remover os jogadores selecionados.');
             });
+        });
+        document.getElementById('leave-paused-game-btn').addEventListener('click', () => leaveRoom(true));
+
+        window.addEventListener('online', () => {
+            if (!currentRoom || !currentUser || roomMigrationInProgress) return;
+            if (currentUser.id === currentRoom.creator_id) {
+                if (isRoomExitInProgress) return;
+                if (!peer?.disconnected) return;
+                try {
+                    peer.reconnect();
+                } catch (error) {
+                    console.error('Não foi possível restabelecer a conexão do anfitrião.', error);
+                }
+                return;
+            }
+            if (isRoomExitInProgress && !reconnectAttemptRunning) return;
+            reconnectSignalVersion++;
+            markHostConnectionLost();
+            startAutomaticReconnect();
         });
 
         function updateBidUI() {
