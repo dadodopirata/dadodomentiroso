@@ -451,6 +451,7 @@
                 </div>
 
                 <h3 id="participants-title" class="text-2xl font-bold text-center text-[#e5a938] mb-3">Quem está na sala:</h3>
+                <p id="host-disconnected-message" class="hidden mb-3 rounded-lg bg-red-900/80 p-3 text-center font-bold text-white" role="status" aria-live="polite">A conexão com o anfitrião foi perdida. Tentando reconectar automaticamente. Você pode aguardar ou sair da sala.</p>
                 <ul id="participants-list" class="list-none list-inside bg-[#4a2c2a] bg-opacity-50 p-4 rounded-lg min-h-[7.06rem] space-y-2 border-2 border-[#e5a938]"></ul>
 
                 <div id="game-controls" class="mt-6"></div>
@@ -910,6 +911,7 @@
         const backToLobbyFromHowToPlayBtn = document.getElementById('back-to-lobby-from-how-to-play-btn');
         const leaveRoomBtn = document.getElementById('leave-room-btn');
         const roomCodeDisplay = document.getElementById('room-code-display');
+        const hostDisconnectedMessage = document.getElementById('host-disconnected-message');
         const shareSiteQrBtn = document.getElementById('share-site-qr-btn');
         const shareSiteWhatsappBtn = document.getElementById('share-site-whatsapp-btn');
         const shareSiteModal = document.getElementById('share-site-modal');
@@ -1505,7 +1507,7 @@
                 [...disconnectPlayerList.querySelectorAll('input:checked')].map(input => input.value)
             );
             disconnectPauseMessage.textContent = hostConnectionLost
-                ? 'A conexão com o anfitrião foi perdida. A partida aguardará o retorno dele, sem limite de tempo.'
+                ? 'A conexão com o anfitrião foi perdida. Tentando reconectar automaticamente; a partida aguardará o retorno dele.'
                 : 'A partida está pausada, sem limite de tempo. Aguarde a reconexão ou a remoção dos jogadores pelo anfitrião.';
             disconnectPlayerList.replaceChildren();
 
@@ -1546,6 +1548,7 @@
             const isGameEnded = Boolean((gameState?.gameWinner || gameState?.roomClosed) && !isSoloPlayer);
             setRoomViewMode(!showLobby);
 
+            hostDisconnectedMessage.classList.toggle('hidden', !hostConnectionLost || isHost);
             document.getElementById('room-code-title').classList.toggle('hidden', isBotGame);
             roomCodeDisplay.classList.toggle('hidden', isBotGame);
             lobbyWaitContent.classList.toggle('hidden', !showLobby);
@@ -2627,16 +2630,24 @@
                 gameState = savedGameState;
                 gameStarted = Boolean(session.gameStarted);
                 presences = { [currentUser.id]: currentPlayerPresence() };
-                if (gameState) {
-                    let disconnectedPlayers = { ...(gameState.disconnectedPlayers || {}) };
-                    for (const id of gameState.turnOrder) {
-                        if (id === currentUser.id || gameState.players[id]?.diceCount <= 0 || disconnectedPlayers[id]) continue;
-                        const playerName = session.presences?.[id]?.[0]?.name || roomRoster[id] || 'Jogador';
-                        disconnectedPlayers[id] = { playerName, disconnectedAt: Date.now() };
-                        gameState = addRoomEventToState({ ...gameState, disconnectedPlayers }, 'disconnected', id, playerName);
+                const knownPlayerIds = new Set([
+                    ...Object.keys(session.presences || {}),
+                    ...Object.keys(roomRoster),
+                    ...(gameState?.registeredPlayerIds || [])
+                ]);
+                knownPlayerIds.forEach(id => {
+                    if (id === currentUser.id || roomRemovedPlayerIds.includes(id)) return;
+                    const playerName = session.presences?.[id]?.[0]?.name ||
+                        gameState?.disconnectedPlayers?.[id]?.playerName ||
+                        roomDisconnectedPlayers[id]?.playerName ||
+                        roomRoster[id] ||
+                        'Jogador';
+                    if (isActiveRegisteredPlayer(gameState, id)) {
+                        startDisconnectGracePeriod(id, playerName);
+                    } else if (roomRoster[id]) {
+                        markRoomMemberDisconnected(id, playerName);
                     }
-                    gameState = { ...gameState, disconnectedPlayers };
-                }
+                });
                 showView('room-view');
                 renderRoomUI();
                 if (gameState) renderGameUI();
@@ -2830,6 +2841,7 @@
                 currentUser?.id === currentRoom.creator_id || hostConnectionLost) return;
             hostConnectionLost = true;
             clearGameProgressionTimeouts();
+            renderRoomUI();
             renderGameUI();
             showToast('A conexão com o anfitrião foi perdida. Aguardando o retorno dele.');
         }
